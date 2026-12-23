@@ -28,7 +28,8 @@ class ConfirmOrderRequest(BaseModel):
     confirmed: StrictBool = False
     extra_confirmed: StrictBool = False
 
-
+class CancelOrderRequest(BaseModel):
+    confirmed: StrictBool = False
 # Validate cart before checkout
 def validate_checkout(cart):
 
@@ -430,8 +431,13 @@ def track_order(order_id: UUID, user=Depends(get_current_user)):
             "created_at": order["created_at"],
             "cancelled_at": order["cancelled_at"]
         }
-@router.post("/{order_id}/cancel")
-def cancel_order(order_id: UUID, user=Depends(get_current_user)):
+def cancel_order(order_id: UUID, user, confirmed=False):
+
+    if confirmed is not True:
+        raise HTTPException(
+            status_code=400,
+            detail="Explicit cancellation confirmation is required"
+        )
 
     with engine.begin() as connection:
 
@@ -488,3 +494,15 @@ def cancel_order(order_id: UUID, user=Depends(get_current_user)):
             "status": cancelled_order["status"],
             "cancelled_at": cancelled_order["cancelled_at"]
         }
+@router.post("/{order_id}/cancel")
+def cancel_order_endpoint(
+    order_id: UUID,
+    data: CancelOrderRequest,
+    user=Depends(get_current_user)
+):
+
+    return cancel_order(
+        order_id=order_id,
+        user=user,
+        confirmed=data.confirmed
+    )

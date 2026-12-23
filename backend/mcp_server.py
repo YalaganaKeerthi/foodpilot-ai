@@ -1,6 +1,8 @@
 from uuid import UUID
 from pydantic import StrictBool
+from mcp.server.transport_security import TransportSecuritySettings
 
+from config import MCP_ALLOWED_HOSTS, MCP_ALLOWED_ORIGINS
 from orders import preview_order as backend_preview_order
 from orders import place_order as backend_place_order
 from orders import track_order as backend_track_order
@@ -23,8 +25,10 @@ from commerce import get_menu as backend_get_menu
 from commerce import search_food as backend_search_food
 
 
+
 mcp = FastMCP(
     name="FoodPilot AI",
+
     instructions=(
         "FoodPilot AI is an intelligent and safety-aware "
         "food ordering assistant. Respect dietary preferences, "
@@ -32,9 +36,20 @@ mcp = FastMCP(
         "Never recommend dishes marked unsafe. "
         "Never place an order without explicit user confirmation."
     ),
+
     stateless_http=True,
+
     json_response=True,
-    streamable_http_path="/mcp"
+
+    streamable_http_path="/mcp",
+
+    transport_security=TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+
+        allowed_hosts=MCP_ALLOWED_HOSTS,
+
+        allowed_origins=MCP_ALLOWED_ORIGINS
+    )
 )
 
 
@@ -405,6 +420,11 @@ def track_order(
 # CANCEL ORDER TOOL
 # =====================================
 
+
+# =====================================
+# CANCEL ORDER TOOL
+# =====================================
+
 @mcp.tool()
 def cancel_order(
     ctx: Context,
@@ -427,12 +447,14 @@ def cancel_order(
         )
 
     try:
+
         result = backend_cancel_order(
             order_id=order_id,
-            user=user
+            user=user,
+            confirmed=confirmed
         )
 
         return jsonable_encoder(result)
 
     except HTTPException as error:
-        raise ValueError(str(error.detail)) from error    
+        raise ValueError(str(error.detail)) from error

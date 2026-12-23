@@ -1,3 +1,4 @@
+
 import {
   useState,
   useEffect,
@@ -17,12 +18,12 @@ import ChatWelcome from '../components/genie/ChatWelcome'
 import ChatMessage from '../components/genie/ChatMessage'
 import ChatInput from '../components/genie/ChatInput'
 import TypingIndicator from '../components/genie/TypingIndicator'
+
 import FoodRecommendationList from '../components/food/FoodRecommendationList'
-import { demoDishes } from '../utils/demoDishes'
+import ToolExecutionList from '../components/mcp/ToolExecutionList'
 
 import useConversation from '../hooks/useConversation'
-import ToolExecutionList from '../components/mcp/ToolExecutionList'
-import { demoExecutions } from '../utils/demoExecutions'
+
 
 function ChatWorkspace({ initialPrompt }) {
   const navigate = useNavigate()
@@ -38,19 +39,24 @@ function ChatWorkspace({ initialPrompt }) {
     isLoading,
     error,
     sendMessage,
+    addDishToCart,
     clearConversation,
   } = useConversation()
+
 
   // Automatically scroll to the latest message.
 
   useEffect(() => {
-    if (messages.length > 0 || isLoading) {
+    if (messages.length > 0 || isLoading || error) {
       messagesEndRef.current?.scrollIntoView({
         behavior: 'smooth',
         block: 'nearest',
       })
     }
   }, [messages, isLoading, error])
+
+
+  // Start a new conversation.
 
   function handleNewChat() {
     clearConversation()
@@ -62,12 +68,18 @@ function ChatWorkspace({ initialPrompt }) {
     })
   }
 
+
+  // Send a message to Gemini and MCP.
+
   function handleSend(content) {
-    if (!content.trim() || isLoading) return
+    if (!content.trim() || isLoading) {
+      return
+    }
 
     setDraft('')
     sendMessage(content)
   }
+
 
   return (
     <div className="
@@ -85,9 +97,11 @@ function ChatWorkspace({ initialPrompt }) {
         onNewChat={handleNewChat}
       />
 
+
       {/* SafePlate Banner */}
 
       <ChatSafetyBanner />
+
 
       {/* Scrollable Conversation Area */}
 
@@ -102,7 +116,7 @@ function ChatWorkspace({ initialPrompt }) {
         "
       >
 
-        {messages.length === 0 && !isLoading ? (
+        {messages.length === 0 && !isLoading && !error ? (
 
           <ChatWelcome
             onSelectPrompt={setDraft}
@@ -115,51 +129,58 @@ function ChatWorkspace({ initialPrompt }) {
             p-4 sm:p-6 space-y-6
           ">
 
+            {/* Conversation Messages */}
+
             {messages.map((message) => (
 
-                <ChatMessage
-                    key={message.id}
-                    message={message}
-                >
+              <ChatMessage
+                key={message.id}
+                message={message}
+              >
 
-                    {message.role === 'assistant' && (
+                {message.role === 'assistant' && (
 
-                    <div className="space-y-4">
+                  <div className="space-y-4">
 
-                      {/* MCP Execution Activity */}
+                    {/* Actual MCP Execution Activity */}
+
+                    {message.executions?.length > 0 && (
 
                       <ToolExecutionList
-                        executions={demoExecutions}
-                        isDemo={true}
+                        executions={message.executions}
+                        isDemo={false}
                       />
 
-                      {/* Food Recommendations */}
+                    )}
 
-                      <p className="
-                        text-xs text-amber-700
-                        bg-amber-50 rounded-lg p-2
-                      ">
-                        Demo recommendations — not live search results.
-                      </p>
+
+                    {/* Live Food Recommendations */}
+
+                    {message.dishes?.length > 0 && (
 
                       <FoodRecommendationList
-                        dishes={demoDishes}
-                        budget={300}
+                        dishes={message.dishes}
+                        budget={message.budget ?? null}
+                        onAddToCart={addDishToCart}
                       />
 
-                    </div>
+                    )}
 
-                  )}
+                  </div>
 
-                </ChatMessage>
+                )}
+
+              </ChatMessage>
 
             ))}
 
-            {/* Loading Indicator */}
+
+            {/* AI Processing Indicator */}
 
             {isLoading && (
               <TypingIndicator />
             )}
+
 
             {/* Error Message */}
 
@@ -186,6 +207,7 @@ function ChatWorkspace({ initialPrompt }) {
 
             )}
 
+
             {/* Automatic Scroll Target */}
 
             <div ref={messagesEndRef} />
@@ -195,6 +217,7 @@ function ChatWorkspace({ initialPrompt }) {
         )}
 
       </div>
+
 
       {/* Chat Input */}
 
@@ -209,6 +232,7 @@ function ChatWorkspace({ initialPrompt }) {
   )
 }
 
+
 function GeniePage() {
   const location = useLocation()
 
@@ -221,5 +245,6 @@ function GeniePage() {
     />
   )
 }
+
 
 export default GeniePage

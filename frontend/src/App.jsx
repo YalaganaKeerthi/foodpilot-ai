@@ -1,4 +1,6 @@
 
+import { lazy, Suspense } from 'react'
+
 import {
   Routes,
   Route,
@@ -6,6 +8,8 @@ import {
   useLocation,
   useNavigate,
 } from 'react-router-dom'
+
+import { LoaderCircle } from 'lucide-react'
 
 import {
   AppLayout,
@@ -15,63 +19,106 @@ import {
   Footer,
 } from './components/layout'
 
-import PlaceholderPage from './pages/PlaceholderPage'
-import NotFoundPage from './pages/NotFoundPage'
-import DashboardPage from './pages/DashboardPage'
-import GeniePage from './pages/GeniePage'
-
-// Authentication pages
-import Login from './pages/Login'
-import Register from './pages/Register'
-import Evaluation from './pages/Evaluation'
-
-// Route protection
 import ProtectedRoute from './routes/ProtectedRoute'
 import PublicRoute from './routes/PublicRoute'
 
-// Authentication hook
 import { useAuth } from './hooks/useAuth'
+import { useCart } from './hooks/useCart'
 
 import { navigationGroups } from './utils/navigation'
 
-const navigationItems = navigationGroups.flatMap(
-  (group) => group.items
+
+// Lazy-loaded application pages.
+
+const DashboardPage = lazy(
+  () => import('./pages/DashboardPage')
 )
 
-const pageDescriptions = {
-  '/': 'Smarter Choices. Safer Meals.',
+const GeniePage = lazy(
+  () => import('./pages/GeniePage')
+)
 
-  '/genie':
-    'Your intelligent AI-powered food ordering assistant.',
+const ExplorePage = lazy(
+  () => import('./pages/ExplorePage')
+)
 
-  '/explore':
-    'Discover restaurants and personalized food choices.',
+const SafePlatePage = lazy(
+  () => import('./pages/SafePlatePage')
+)
 
-  '/safeplate':
-    'Manage dietary preferences and allergen conflict checks.',
+const CartPage = lazy(
+  () => import('./pages/CartPage')
+)
 
-  '/cart':
-    'Review your selected meals before placing an order.',
+const OrdersPage = lazy(
+  () => import('./pages/OrdersPage')
+)
 
-  '/orders':
-    'Track and manage your food orders.',
+const PreferencesPage = lazy(
+  () => import('./pages/PreferencesPage')
+)
 
-  '/mcp':
-    'Explore MCP tools and structured execution activity.',
+const MCPDashboardPage = lazy(
+  () => import('./pages/MCPDashboardPage')
+)
 
-  '/preferences':
-    'Personalize your FoodPilot AI experience.',
+const Login = lazy(
+  () => import('./pages/Login')
+)
+
+const Register = lazy(
+  () => import('./pages/Register')
+)
+
+const Evaluation = lazy(
+  () => import('./pages/Evaluation')
+)
+
+const NotFoundPage = lazy(
+  () => import('./pages/NotFoundPage')
+)
+
+
+const navigationItems = navigationGroups.flatMap(
+  group => group.items
+)
+
+
+// Loading fallback for lazy-loaded pages.
+
+function PageLoading() {
+  return (
+    <div
+      role="status"
+      className="
+        min-h-[300px]
+        flex flex-col items-center
+        justify-center gap-3
+      "
+    >
+      <LoaderCircle
+        size={32}
+        className="
+          animate-spin text-emerald-700
+        "
+      />
+
+      <p className="text-sm text-app-muted">
+        Loading FoodPilot AI...
+      </p>
+    </div>
+  )
 }
 
 
-// Authenticated application layout
+// Shared authenticated layout.
 
 function AuthenticatedLayout() {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Retrieve actual authenticated user
   const { user } = useAuth()
+  const { cartCount } = useCart()
 
   const activePath =
     location.pathname
@@ -79,14 +126,12 @@ function AuthenticatedLayout() {
       .toLowerCase() || '/'
 
   const activePage = navigationItems.find(
-    (item) => item.path === activePath
+    item => item.path === activePath
   )
 
   const pageTitle =
     activePage?.label || 'Page Not Found'
 
-  // Cart integration will be completed later
-  const cartCount = 0
 
   return (
     <AppLayout
@@ -122,15 +167,16 @@ function AuthenticatedLayout() {
 
     >
 
-      {/* Render the active protected page */}
-      <Outlet />
+      <Suspense fallback={<PageLoading />}>
+        <Outlet />
+      </Suspense>
 
     </AppLayout>
   )
 }
 
 
-// Authenticated dashboard
+// Dashboard receives authenticated user information.
 
 function AuthenticatedDashboard() {
   const { user } = useAuth()
@@ -143,73 +189,99 @@ function AuthenticatedDashboard() {
 }
 
 
-// Main application routing
+// Main application routing.
 
 function App() {
   return (
-    <Routes>
+    <Suspense fallback={<PageLoading />}>
 
-      {/* Public authentication routes */}
-      <Route element={<PublicRoute />}>
+      <Routes>
 
-        <Route
-          path="/login"
-          element={<Login />}
-        />
+        {/* Public authentication routes */}
 
-        <Route
-          path="/register"
-          element={<Register />}
-        />
-
-        <Route
-          path="/evaluation"
-          element={<Evaluation />}
-        />
-
-      </Route>
-
-
-      {/* Protected application routes */}
-      <Route element={<ProtectedRoute />}>
-
-        <Route element={<AuthenticatedLayout />}>
-
-          {navigationItems.map((item) => (
-
-            <Route
-              key={item.path}
-              path={item.path}
-              element={
-                item.path === '/' ? (
-                  <AuthenticatedDashboard />
-                ) : item.path === '/genie' ? (
-                  <GeniePage />
-                ) : (
-                  <PlaceholderPage
-                    title={item.label}
-                    icon={item.icon}
-                    description={
-                      pageDescriptions[item.path]
-                    }
-                  />
-                )
-              }
-            />
-
-          ))}
+        <Route element={<PublicRoute />}>
 
           <Route
-            path="*"
-            element={<NotFoundPage />}
+            path="/login"
+            element={<Login />}
+          />
+
+          <Route
+            path="/register"
+            element={<Register />}
+          />
+
+          <Route
+            path="/evaluation"
+            element={<Evaluation />}
           />
 
         </Route>
 
-      </Route>
 
-    </Routes>
+        {/* Protected application routes */}
+
+        <Route element={<ProtectedRoute />}>
+
+          <Route element={<AuthenticatedLayout />}>
+
+            <Route
+              index
+              element={<AuthenticatedDashboard />}
+            />
+
+            <Route
+              path="/genie"
+              element={<GeniePage />}
+            />
+
+            <Route
+              path="/explore"
+              element={<ExplorePage />}
+            />
+
+            <Route
+              path="/safeplate"
+              element={<SafePlatePage />}
+            />
+
+            <Route
+              path="/cart"
+              element={<CartPage />}
+            />
+
+            <Route
+              path="/orders"
+              element={<OrdersPage />}
+            />
+
+            <Route
+              path="/preferences"
+              element={<PreferencesPage />}
+            />
+
+            <Route
+              path="/mcp"
+              element={<MCPDashboardPage />}
+            />
+
+          </Route>
+
+        </Route>
+
+
+        {/* Unknown routes */}
+
+        <Route
+          path="*"
+          element={<NotFoundPage />}
+        />
+
+      </Routes>
+
+    </Suspense>
   )
 }
+
 
 export default App

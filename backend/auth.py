@@ -4,9 +4,10 @@ import secrets
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from rate_limit import enforce_rate_limit
 
 import jwt
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, Field
 from pwdlib import PasswordHash
@@ -33,9 +34,12 @@ Diet = Literal["veg", "jain", "eggetarian", "nonveg"]
 class Profile(BaseModel):
     city: str = Field(min_length=1, max_length=100)
     diet: Diet = "veg"
-    allergens: list[str] = Field(default_factory=list)
+    allergens: list[str] = Field(
+    	default_factory=list,
+    	max_length=50
+    )
     budget: float = Field(default=500, gt=0, le=100000)
-    address: str = ""
+    address: str = Field(default="", max_length=500)
     lat: float | None = Field(default=None, ge=-90, le=90)
     lng: float | None = Field(default=None, ge=-180, le=180)
 
@@ -49,7 +53,7 @@ class RegisterRequest(Profile):
 
 # Login schema
 class LoginRequest(BaseModel):
-    email: str
+    email: str = Field(min_length=3, max_length=254)
     password: str = Field(max_length=128)
 
 
@@ -162,7 +166,14 @@ def get_current_user(
 
 # Registration endpoint
 @router.post("/auth/register", status_code=201)
-def register(data: RegisterRequest):
+def register(data: RegisterRequest, request: Request):
+
+    enforce_rate_limit(
+        request,
+        "register",
+        limit=5,
+        window=600
+    )
 
     if "@" not in data.email:
         raise HTTPException(422, "Invalid email address")
@@ -189,7 +200,14 @@ def register(data: RegisterRequest):
 
 # Login endpoint
 @router.post("/auth/login")
-def login(data: LoginRequest):
+def login(data: LoginRequest, request: Request):
+
+    enforce_rate_limit(
+        request,
+        "login",
+        limit=10,
+        window=60
+    )
 
     with engine.connect() as connection:
         user = connection.execute(
@@ -255,7 +273,14 @@ def update_profile(
 
 # Mandatory competition evaluation endpoint
 @router.post("/eval/token")
-def evaluation_token(profile: Profile):
+def evaluation_token(profile: Profile, request: Request):
+
+    enforce_rate_limit(
+        request,
+        "evaluation",
+        limit=10,
+        window=600
+    )
 
     user_id = create_user(
         name="Evaluation User",

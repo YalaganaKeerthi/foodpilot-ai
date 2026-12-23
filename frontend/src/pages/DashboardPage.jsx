@@ -12,6 +12,8 @@ import GeniePrompt from '../components/genie/GeniePrompt'
 import OverviewCards from '../components/dashboard/OverviewCards'
 import QuickActions from '../components/dashboard/QuickActions'
 import SuggestedPrompts from '../components/dashboard/SuggestedPrompts'
+import { useDashboard } from '../hooks/useDashboard'
+import { RefreshCw } from 'lucide-react'
 
 function DashboardPage({
   userName = 'Evaluation User',
@@ -31,7 +33,16 @@ function DashboardPage({
       : hour < 17
         ? Sunset
         : Moon
-
+  const {
+    cart,
+    cartCount,
+    cartTotal,
+    cartLoading,
+    cartError,
+    statistics,
+    loading,
+    refreshDashboard,
+  } = useDashboard()
   return (
     <div className="space-y-8">
 
@@ -190,16 +201,57 @@ function DashboardPage({
 
       {/* Personalized Overview */}
 
-      <OverviewCards
-        profile={{
-          diet: 'veg',
-          allergens: ['peanut'],
-          budget: 500,
-        }}
-        cartTotal={0}
-        activeOrders={0}
-        mcpConnected={null}
-      />
+      <div className="space-y-4">
+
+  	<div className="
+    	  flex items-center justify-between gap-3
+  	">
+
+    	  <h2 className="font-heading font-bold text-lg">
+            Your Overview
+          </h2>
+
+          <button
+      	    type="button"
+            disabled={loading || cartLoading}
+            onClick={refreshDashboard}
+            className="
+              flex items-center gap-2
+              border border-app-border
+              rounded-xl px-3 py-2
+              bg-white text-sm font-semibold
+              disabled:opacity-50
+            "
+          >
+            <RefreshCw
+              size={16}
+              className={
+                loading || cartLoading
+                  ? 'animate-spin'
+                  : ''
+              }
+            />
+
+            Refresh
+          </button>
+
+        </div>
+
+        {cartError && (
+          <p role="alert" className="text-sm text-red-600">
+            {cartError}
+          </p>
+        )}
+
+        <OverviewCards
+    	  statistics={statistics}
+          cartCount={cartCount}
+          cartTotal={cartTotal}
+          cartAvailable={cart !== null}
+          loading={loading || cartLoading}
+         />
+
+        </div>
 
       {/* Quick Actions */}
 
