@@ -21,6 +21,7 @@ import TypingIndicator from '../components/genie/TypingIndicator'
 
 import FoodRecommendationList from '../components/food/FoodRecommendationList'
 import ToolExecutionList from '../components/mcp/ToolExecutionList'
+import OrderPreviewCard from '../components/orders/OrderPreviewCard'
 
 import useConversation from '../hooks/useConversation'
 
@@ -40,6 +41,7 @@ function ChatWorkspace({ initialPrompt }) {
     error,
     sendMessage,
     addDishToCart,
+    confirmOrder,
     clearConversation,
   } = useConversation()
 
@@ -162,6 +164,16 @@ function ChatWorkspace({ initialPrompt }) {
                         dishes={message.dishes}
                         budget={message.budget ?? null}
                         onAddToCart={addDishToCart}
+                      />
+
+                    )}
+                    {/* Order Preview and Explicit Confirmation */}
+
+                    {message.preview && (
+
+                      <OrderPreviewCard
+                        preview={message.preview}
+                        onConfirm={confirmOrder}
                       />
 
                     )}
