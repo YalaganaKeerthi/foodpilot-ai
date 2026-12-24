@@ -147,12 +147,26 @@ export function AuthProvider({ children }) {
   }, [])
 
   // Logout
-  const logout = useCallback(() => {
-    logoutUser()
-    setUser(null)
-    setError(null)
-    setLoading(false)
-  }, [])
+  // Logout
+const logout = useCallback(() => {
+  // Clear stored Genie conversations
+  try {
+    Object.keys(sessionStorage)
+      .filter(key =>
+        key.startsWith('foodpilot_chat_')
+      )
+      .forEach(key =>
+        sessionStorage.removeItem(key)
+      )
+  } catch {
+    // Continue logout if storage is unavailable
+  }
+
+  logoutUser()
+  setUser(null)
+  setError(null)
+  setLoading(false)
+}, [])
 
   // Clear authentication errors
   const clearError = useCallback(() => {

@@ -10,7 +10,7 @@ import {
   generateGenieResponse,
   executeGenieTool,
 } from '../services/genieService'
-
+import { useAuth } from './useAuth'
 
 function createMessage(role, content, extra = {}) {
   return {
@@ -22,15 +22,73 @@ function createMessage(role, content, extra = {}) {
   }
 }
 
+// Retrieve the latest known order from chat history.
 
+function getLatestOrderId(messages) {
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const message = messages[i]
+
+    if (
+      message.order?.order_placed === true &&
+      message.order?.order_id
+    ) {
+      return message.order.order_id
+    }
+
+    if (message.tracking?.order_id) {
+      return message.tracking.order_id
+    }
+  }
+
+  return null
+}
 function useConversation() {
-  const [messages, setMessages] = useState([])
+  const { user } = useAuth()
+
+  const storageKey = user?.id
+    ? `foodpilot_chat_${user.id}`
+    : null
+
+  const [messages, setMessages] = useState(() => {
+    if (!storageKey) return []
+
+    try {
+      const saved = sessionStorage.getItem(storageKey)
+      const parsed = saved ? JSON.parse(saved) : []
+
+      return Array.isArray(parsed) ? parsed : []
+    } catch {
+      return []
+    }
+  })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
 
   const requestVersion = useRef(0)
   const pendingRequest = useRef(false)
   const pendingMutation = useRef(false)
+  // Preserve chat history during navigation.
+  useEffect(() => {
+    if (!storageKey) return
+
+    try {
+      const history = messages.map(message => {
+        const saved = { ...message }
+
+      // Do not restore actionable order previews.
+        delete saved.preview
+
+        return saved
+      })
+
+      sessionStorage.setItem(
+        storageKey,
+        JSON.stringify(history)
+      )
+    } catch {
+    // Continue if browser storage is unavailable.
+    }
+  }, [messages, storageKey])
 
   useEffect(() => {
     return () => {
@@ -66,8 +124,12 @@ function useConversation() {
     ])
 
     try {
-      const response =
-        await generateGenieResponse(message)
+      const latestOrderId = getLatestOrderId(messages)
+
+      const response = await generateGenieResponse(
+        message,
+        latestOrderId
+      )
 
       if (version !== requestVersion.current) {
         return
@@ -101,7 +163,7 @@ function useConversation() {
         setIsLoading(false)
       }
     }
-  }, [])
+  }, [messages])
 
 
   // Execute a user-triggered MCP operation.
@@ -308,22 +370,31 @@ function useConversation() {
 
   // Clear the conversation.
 
-  const clearConversation = useCallback(() => {
-    if (
-      pendingMutation.current ||
-      pendingRequest.current
-    ) {
-      return false
+  // Clear the conversation.
+const clearConversation = useCallback(() => {
+  if (
+    pendingMutation.current ||
+    pendingRequest.current
+  ) {
+    return false
+  }
+
+  requestVersion.current += 1
+
+  if (storageKey) {
+    try {
+      sessionStorage.removeItem(storageKey)
+    } catch {
+      // Continue if storage is unavailable.
     }
+  }
 
-    requestVersion.current += 1
+  setMessages([])
+  setIsLoading(false)
+  setError('')
 
-    setMessages([])
-    setIsLoading(false)
-    setError('')
-
-    return true
-  }, [])
+  return true
+}, [storageKey])
 
 
   return {

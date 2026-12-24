@@ -204,6 +204,9 @@ def get_menu(
 def search_food(
     ctx: Context,
     cuisine: str | None = None,
+    dish_name: Annotated[
+        str, Field(min_length=1, max_length=100)
+    ] | None = None,
     max_price: Annotated[float, Field(gt=0)] | None = None,
     max_eta: Annotated[int, Field(gt=0)] | None = None,
     min_rating: Annotated[float, Field(ge=0, le=5)] = 0,
@@ -218,6 +221,9 @@ def search_food(
 
     Args:
         cuisine: Optional cuisine preference.
+        dish_name: Optional dish name or keyword, such as
+                   masala dosa, biryani, pizza or paneer.
+                   Matching is case-insensitive.
         max_price: Maximum price per dish in INR.
         max_eta: Maximum estimated delivery time in minutes.
         min_rating: Minimum dish rating from 0 to 5.
@@ -233,6 +239,7 @@ def search_food(
         results = backend_search_food(
             user=user,
             cuisine=cuisine,
+            dish_name=dish_name,
             max_price=max_price,
             max_eta=max_eta,
             min_rating=min_rating,

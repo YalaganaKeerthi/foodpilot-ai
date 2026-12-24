@@ -22,6 +22,8 @@ import TypingIndicator from '../components/genie/TypingIndicator'
 import FoodRecommendationList from '../components/food/FoodRecommendationList'
 import ToolExecutionList from '../components/mcp/ToolExecutionList'
 import OrderPreviewCard from '../components/orders/OrderPreviewCard'
+import OrderTrackingCard from '../components/orders/OrderTrackingCard'
+import OrderSuccessCard from '../components/orders/OrderSuccessCard'
 
 import useConversation from '../hooks/useConversation'
 
@@ -42,6 +44,9 @@ function ChatWorkspace({ initialPrompt }) {
     sendMessage,
     addDishToCart,
     confirmOrder,
+    trackOrder,
+    refreshOrder,
+    cancelOrder,
     clearConversation,
   } = useConversation()
 
@@ -61,7 +66,10 @@ function ChatWorkspace({ initialPrompt }) {
   // Start a new conversation.
 
   function handleNewChat() {
-    clearConversation()
+    const cleared = clearConversation()
+
+    if (!cleared) return
+
     setDraft('')
 
     navigate('/genie', {
@@ -174,6 +182,27 @@ function ChatWorkspace({ initialPrompt }) {
                       <OrderPreviewCard
                         preview={message.preview}
                         onConfirm={confirmOrder}
+                      />
+
+                    )}
+                    {/* Successful Order Placement */}
+
+                    {message.order && (
+
+                      <OrderSuccessCard
+                        order={message.order}
+                        onTrack={trackOrder}
+                      />
+
+                    )}
+                    {/* Order Tracking and Cancellation */}
+
+                    {message.tracking && (
+
+                      <OrderTrackingCard
+                        order={message.tracking}
+                        onRefresh={refreshOrder}
+                        onCancel={cancelOrder}
                       />
 
                     )}

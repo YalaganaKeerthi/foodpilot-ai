@@ -13,6 +13,8 @@ router = APIRouter(
 )
 
 
+# Personalized food search
+
 def search_food(
     user,
     cuisine=None,
@@ -20,7 +22,8 @@ def search_food(
     max_eta=None,
     min_rating=0,
     min_spice=0,
-    limit=20
+    limit=20,
+    dish_name=None
 ):
 
     budget = float(user["budget"])
@@ -64,17 +67,28 @@ def search_food(
 
         dish = dict(row)
 
+        # Filter by requested dish name
+        if dish_name:
+            keyword = dish_name.strip().lower()
+
+            if keyword not in dish["name"].lower():
+                continue
+
+        # Filter by cuisine
         if cuisine:
             if cuisine.lower() not in dish["cuisine"].lower():
                 continue
 
+        # Validate dietary preferences and allergens
         safety = validate_dish(dish, user)
 
         if not safety["allowed"]:
             continue
 
+        # Calculate delivery information
         delivery = calculate_eta(user, dish)
 
+        # Filter by requested delivery time
         if max_eta is not None:
             if delivery["eta_minutes"] > max_eta:
                 continue
@@ -98,6 +112,7 @@ def search_food(
 
         results.append(dish)
 
+    # Rank by rating, delivery time and price
     results.sort(
         key=lambda d: (
             -d["rating"],
@@ -108,6 +123,8 @@ def search_food(
 
     return results[:limit]
 
+
+# Retrieve available restaurants
 
 @router.get("/restaurants")
 def get_restaurants(
@@ -142,6 +159,8 @@ def get_restaurants(
         or cuisine.lower() in row["cuisine"].lower()
     ]
 
+
+# Retrieve restaurant menu
 
 @router.get("/restaurants/{restaurant_id}/menu")
 def get_menu(
@@ -184,9 +203,14 @@ def get_menu(
     return results
 
 
+# Personalized food search API
+
 @router.get("/search")
 def search(
     cuisine: str | None = None,
+    dish_name: str | None = Query(
+        None, min_length=1, max_length=100
+    ),
     max_price: float | None = Query(None, gt=0),
     max_eta: int | None = Query(None, gt=0),
     min_rating: float = Query(0, ge=0, le=5),
@@ -203,7 +227,8 @@ def search(
             max_eta=max_eta,
             min_rating=min_rating,
             min_spice=min_spice,
-            limit=limit
+            limit=limit,
+            dish_name=dish_name
         )
 
     except ValueError as error:

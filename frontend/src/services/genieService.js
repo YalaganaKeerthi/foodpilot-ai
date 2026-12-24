@@ -1,6 +1,9 @@
 
 import { getCurrentUser } from './authService'
 import api from './api'
+import {
+  notifyCartChanged,
+} from '../utils/cartEvents'
 
 import {
   callMCPTool,
@@ -80,7 +83,13 @@ export async function executeGenieTool(
       toolName,
       args
     )
-
+    // Synchronize the frontend cart after MCP mutations.
+    if (
+      toolName === 'add_to_cart' ||
+      toolName === 'place_order'
+    ) {
+      notifyCartChanged()
+    }
     return {
       ...execution,
       status: 'success',
@@ -133,11 +142,12 @@ export function buildGenieToolCall(intent) {
         name: 'search_food',
         arguments: cleanArguments({
           cuisine: intent.cuisine,
+          dish_name: intent.dish_name?.trim(),
           max_price: intent.max_price,
           max_eta: intent.max_eta,
           min_rating: intent.min_rating,
           min_spice: intent.min_spice,
-          limit: intent.dish_name ? 100 : 12,
+          limit: 12,
         }),
       }
 
@@ -373,18 +383,8 @@ export async function generateGenieResponse(message) {
   switch (intent.intent) {
 
     case 'search_food': {
-      let dishes = normalizeSearchDishes(result)
+      const dishes = normalizeSearchDishes(result)
         .filter(dish => dish.safety.allowed)
-
-      if (intent.dish_name) {
-        const keyword = intent.dish_name
-          .toLowerCase()
-          .trim()
-
-        dishes = dishes.filter(dish =>
-          dish.name.toLowerCase().includes(keyword)
-        )
-      }
 
       response.dishes = dishes.slice(0, 12)
 
