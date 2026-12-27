@@ -1,10 +1,58 @@
+<div align="center">
+
 # FoodPilot AI — Twiggy Genie
 
-**Smarter choices. Safer meals.**
+### Smarter choices. Safer meals.
+
+**Safety-aware conversational food ordering over MCP**
+
+![React](https://img.shields.io/badge/Frontend-React-61DAFB?logo=react&logoColor=black)
+![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?logo=fastapi&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3776AB?logo=python&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![MCP](https://img.shields.io/badge/Protocol-MCP-24292F)
+![Gemini](https://img.shields.io/badge/AI-Gemini-4285F4)
+
+[Live Demo](https://foodpilot-ai-virid.vercel.app/) · [API Docs](https://foodpilot-ai-backend.onrender.com/docs) · [Architecture](ARCHITECTURE.md) · [Evaluation Report](evaluation/dataset-e2e.md)
+
+**Individual submission | Twiggy Genie AI Engineer Build Challenge**
+
+</div>
+
+---
+
+## 1. Project overview
 
 A safety-aware, conversational food ordering prototype for the Twiggy Genie AI Engineer Build Challenge. Users discover meals, manage their cart and explicitly confirm demo orders through a web assistant or an authenticated remote MCP client. The backend uses the supplied restaurant/dish dataset across six Indian cities; it does not process real payments or deliveries.
 
-## Live demo and reviewer access
+### Key innovations
+
+| Feature | What makes it useful |
+| --- | --- |
+| **Twiggy Genie** | Converts natural-language requests into structured food discovery and ordering actions. |
+| **SafePlate** | Enforces dietary and declared-allergen constraints in backend logic, not just model prompts. |
+| **Remote MCP integration** | Exposes ten authenticated tools to compatible external AI clients. |
+| **Smart recommendations** | Smart Balance, Budget Saver, Express Delivery and Top Rated modes reorder eligible results. |
+| **Transparent execution** | Shows actual tool arguments, status and duration. |
+| **Confirmation-first checkout** | Separates preview from placement and requires explicit approval. |
+| **Accessible experience** | Voice input, opt-in speech, language preferences and theme options. |
+
+## Contents
+
+- [Live demo and reviewer access](#2-live-demo-and-reviewer-access)
+- [Architecture and stack](#3-architecture-and-stack)
+- [MCP integration](#4-mcp-required-automated-test-contract)
+- [REST API reference](#5-rest-api-reference)
+- [Feature status](#6-feature-status)
+- [Local setup](#7-local-setup)
+- [Evaluations and tests](#8-evaluations-and-tests)
+- [Safety and limitations](#9-safety-limitations-and-trade-offs)
+- [AI usage log](#10-ai-usage-log)
+- [Developer](#11-developer)
+
+---
+
+## 2. Live demo and reviewer access
 
 | Resource | Link |
 | --- | --- |
@@ -28,7 +76,9 @@ The free Render service may take time to wake from idle. Wait for the health end
 
 Results depend on the saved profile, availability and catalog coverage. An empty result can be correct when no dish meets every constraint.
 
-## Architecture and stack
+---
+
+## 3. Architecture and stack
 
 ```mermaid
 flowchart TD
@@ -42,11 +92,37 @@ flowchart TD
     Logic --> DB[(Supabase PostgreSQL)]
 ```
 
-**Frontend:** React, Vite, Tailwind CSS, Lucide React. **Backend:** Python, FastAPI, SQLAlchemy, PostgreSQL, official Python MCP SDK, Gemini. **Auth:** JWT bearer tokens and Argon2 password hashing. **Hosting:** Vercel and Render.
+### Technology stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React, Vite, Tailwind CSS, Lucide React |
+| Backend | Python, FastAPI, SQLAlchemy |
+| Database | Supabase PostgreSQL |
+| AI and protocol | Gemini, official Python MCP SDK |
+| Authentication | JWT bearer tokens, Argon2 password hashing |
+| Deployment | Vercel, Render |
 
 The model interprets a request into structured intent. The server enforces user identity, menu filters, dietary/allergen constraints, cart safety, budget and order confirmation. Restaurant/menu data is not trusted to override these checks. See [ARCHITECTURE.md](ARCHITECTURE.md) for the detailed diagram, data model and trade-offs.
 
-## MCP: required automated test contract
+### Ordering workflow
+
+```mermaid
+flowchart TD
+    A[Food request] --> B[Interpret intent and load profile]
+    B --> C[Search and apply safety filters]
+    C --> D[Review eligible dishes]
+    D --> E[Add selected dish to cart]
+    E --> F[Validate cart and preview order]
+    F --> G{Explicit approval?}
+    G -->|Yes| H[Revalidate and place demo order]
+    G -->|No| I[Keep order unplaced]
+    H --> J[Track or request eligible cancellation]
+```
+
+---
+
+## 4. MCP: required automated test contract
 
 - Transport: **Streamable HTTP**
 - Remote URL: `https://foodpilot-ai-backend.onrender.com/mcp`
@@ -92,7 +168,41 @@ In MCP Inspector or another compatible client, configure the remote URL and bear
 | `search_food` | Additional personalized dish discovery with supported filters and pagination. |
 | `get_user_profile` | Additional authenticated profile lookup. |
 
-## Feature status
+---
+
+## 5. REST API reference
+
+The backend exposes 23 REST route declarations in addition to the MCP transport. See [Swagger UI](https://foodpilot-ai-backend.onrender.com/docs) for request schemas and authentication requirements.
+
+| Method | Path |
+| --- | --- |
+| `POST` | `/api/auth/register` |
+| `POST` | `/api/auth/login` |
+| `GET` | `/api/auth/me` |
+| `PUT` | `/api/auth/profile` |
+| `POST` | `/api/eval/token` |
+| `GET` | `/api/restaurants` |
+| `GET` | `/api/restaurants/{restaurant_id}/menu` |
+| `GET` | `/api/search` |
+| `POST` | `/api/cart/add` |
+| `GET` | `/api/cart` |
+| `PUT` | `/api/cart/{dish_id}` |
+| `DELETE` | `/api/cart/{dish_id}` |
+| `DELETE` | `/api/cart` |
+| `POST` | `/api/orders/preview` |
+| `POST` | `/api/orders/confirm` |
+| `GET` | `/api/orders` |
+| `GET` | `/api/orders/{order_id}` |
+| `GET` | `/api/orders/{order_id}/track` |
+| `POST` | `/api/orders/{order_id}/cancel` |
+| `POST` | `/api/genie/interpret` |
+| `POST` | `/api/genie/interpret/stream` |
+| `GET` | `/api/health` |
+| `GET` | `/` |
+
+---
+
+## 6. Feature status
 
 | Area | Current implementation |
 | --- | --- |
@@ -109,9 +219,30 @@ In MCP Inspector or another compatible client, configure the remote URL and bear
 
 Group ordering and weather suggestions are not implemented. Interface localization covers English, Telugu and Hindi; 12 conversation-language choices are available, with browser-dependent speech support. Not every language combination is independently tested.
 
-## Local setup
+---
+
+## 7. Local setup
 
 Prerequisites: Python, Node.js/npm, Git, a PostgreSQL or Supabase development database and a Gemini API key for natural-language interpretation.
+
+### Clone the repository
+
+```bash
+git clone https://github.com/YalaganaKeerthi/foodpilot-ai.git
+cd foodpilot-ai
+```
+
+### Repository structure
+
+```text
+foodpilot-ai/
+├── backend/          # API, MCP, authentication and safety logic
+├── frontend/         # React web application and test runners
+├── dataset/          # Supplied restaurant, dish and intent data
+├── evaluation/       # Evaluation scripts and reports
+├── ARCHITECTURE.md   # System design, data model and trade-offs
+└── README.md         # Setup and reviewer guide
+```
 
 ### Backend
 
@@ -156,7 +287,23 @@ npm run build
 
 Open `http://localhost:5173`. The `backend/` directory contains API, MCP and safety logic, `frontend/` contains the web application, `dataset/` contains the supplied data, and `evaluation/` contains scripts/results. See [ARCHITECTURE.md](ARCHITECTURE.md) for details.
 
-## Evaluations and tests
+---
+
+## 8. Evaluations and tests
+
+### Measured workflow results at a glance
+
+| Metric | Recorded result |
+| --- | ---: |
+| Supplied cases attempted | 25 of 40 |
+| Task success | 64% (16 of 25) |
+| Observed constraint violations | 0 |
+| Failed cases | 5 |
+| Errors | 4 |
+| Average workflow latency | 4,059.75 ms |
+| Cost | Not measured |
+
+These are measured results from the supplied-dataset run, not hidden-test performance or a guarantee of safety.
 
 - [Intent-only suite](evaluation/README.md): 32 independently defined interpretation cases were run separately from the organizer dataset. These are not full ordering tasks or hidden tests.
 - The following generated workflow report uses the actual supplied dataset and live authenticated Genie/MCP operations. The script preserves failures, transient errors and unmeasured cost rather than inventing metrics.
@@ -175,7 +322,9 @@ A separate suite uses the organizers' actual sample intents and the live Genie s
 - Uses fresh test users and explicit simulated selections; stops before placing an order. Inconclusive cases are not counted as passes. This is not the private hidden test suite.
 <!-- DATASET_E2E_END -->
 
-## Safety, limitations and trade-offs
+---
+
+## 9. Safety, limitations and trade-offs
 
 - On every mutation the server checks the authenticated user's data and relevant safety constraints. Checkout revalidates safety, budget and snapshot consistency. A confirmation ID is not an authorization to bypass those checks.
 - Allergen checks depend on declared ingredient information. They do not guarantee absence of cross-contact or undisclosed allergens; inspect ingredients before confirming.
@@ -184,7 +333,9 @@ A separate suite uses the organizers' actual sample intents and the live Genie s
 - The 25-case evaluation does not establish private hidden-test performance. Direct MCP allergen rejection and fabricated-confirmation rejection were observed; independent injection, all high-value confirmation scenarios and all hidden tasks remain unverified. Cost was not measured in the supplied-dataset run.
 - Browser speech services and device voice availability vary. Voice transcripts are reviewable drafts, never automatic confirmations. Data may be processed by the browser's speech provider.
 
-## AI usage log
+---
+
+## 10. AI usage log
 
 AI assistance was used and is disclosed below; the project is not presented as an entirely unaided implementation.
 
@@ -197,6 +348,18 @@ AI assistance was used and is disclosed below; the project is not presented as a
 
 At runtime the Gemini model interprets natural language; backend code remains responsible for auth, validation and confirmation. Reproduce the documented tests rather than assuming AI-generated code is correct.
 
-## Developer
+---
+
+## 11. Developer
 
 **Keerthi Yalagana** — B.Tech Electronics and Communication Engineering, Shri Vishnu Engineering College for Women, Bhimavaram. Individual submission for the Twiggy Genie AI Engineer Build Challenge.
+
+[GitHub profile](https://github.com/YalaganaKeerthi)
+
+---
+
+<div align="center">
+
+**FoodPilot AI — Smarter choices. Safer meals.**
+
+</div>
