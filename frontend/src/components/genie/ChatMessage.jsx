@@ -1,13 +1,44 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { genieSpeechSupported, playGenieSpeech, stopGenieSpeech } from '../../utils/genieSpeech'
+import { useSettings } from '../../hooks/useSettings'
+import { genieText } from '../../utils/genieLanguage'
 
 import {
   Sparkles,
   UserRound,
   Copy,
   Check,
+  Volume2,
+  Square,
 } from 'lucide-react'
 
 function ChatMessage({ message, children }) {
+  const {settings}=useSettings()
+  const t=key=>genieText(settings.language,key)
+  const [speechStatus, setSpeechStatus] = useState('idle')
+  const speechOwner = useRef(Symbol('genie-message'))
+  useEffect(() => {
+    const owner = speechOwner.current
+    if (genieSpeechSupported()) {
+      try { window.speechSynthesis.getVoices() } catch {}
+    }
+    return () => {
+      // Suppress the cleanup callback for the unmounted component.
+      stopGenieSpeech(owner, false)
+    }
+  }, [])
+  function handleReadAloud() {
+    if (speechStatus === 'reading') {
+      stopGenieSpeech(speechOwner.current)
+    } else {
+      playGenieSpeech({
+        owner: speechOwner.current,
+        text: message.content,
+        language: message.language,
+        onChange: setSpeechStatus,
+      })
+    }
+  }
   const [copied, setCopied] = useState(false)
   const [copyError, setCopyError] = useState(false)
 
@@ -87,7 +118,7 @@ function ChatMessage({ message, children }) {
                 : 'text-brand-700'
             }
           `}>
-            {isUser ? 'You' : 'Twiggy Genie'}
+            {isUser ? t('you') : 'Twiggy Genie'}
           </span>
 
           {time && (
@@ -110,28 +141,20 @@ function ChatMessage({ message, children }) {
           }
         `}>
 
-          <p className="
+          <p lang={message.language || undefined} dir="auto" className="
             whitespace-pre-wrap
             wrap-break-word
           ">
             {message.content}
           </p>
 
-          {/* Future Structured Content */}
-
-          {children && (
-            <div className="mt-4 space-y-3">
-              {children}
-            </div>
-          )}
-
           {/* Assistant Message Actions */}
 
           {!isUser && message.content && (
 
             <div className="
-              flex items-center gap-3
-              mt-4 pt-3
+              flex flex-wrap items-center gap-3
+              mt-2 pt-2
               border-t border-app-border
             ">
 
@@ -153,21 +176,45 @@ function ChatMessage({ message, children }) {
                   : <Copy size={15} />
                 }
 
-                {copied ? 'Copied' : 'Copy'}
+                {copied ? t('copied') : t('copy')}
 
               </button>
+
+              {genieSpeechSupported() && (
+                <button
+                  type="button"
+                  aria-label={t(speechStatus === 'reading' ? 'stopReading' : 'readAloud')}
+                  aria-pressed={speechStatus === 'reading'}
+                  onClick={handleReadAloud}
+                  className="flex items-center gap-1.5 text-xs text-app-muted hover:text-brand-700 transition-colors cursor-pointer"
+                >
+                  {speechStatus === 'reading' ? <Square size={15} /> : <Volume2 size={16} />}
+                  {t(speechStatus === 'reading' ? 'stopReading' : 'readAloud')}
+                </button>
+              )}
+              {['speechUnavailable','speechFailed'].includes(speechStatus) && (
+                <span role="status" className="text-xs text-app-muted">{t(speechStatus)}</span>
+              )}
 
               {copyError && (
                 <span
                   role="status"
                   className="text-xs text-red-600"
                 >
-                  Unable to copy
+                  {t('copyError')}
                 </span>
               )}
 
             </div>
 
+          )}
+
+          {/* Future Structured Content */}
+
+          {children && (
+            <div className="mt-4 space-y-3">
+              {children}
+            </div>
           )}
 
         </div>

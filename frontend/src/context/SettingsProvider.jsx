@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { SettingsContext } from './settingsContext'
 import { translate } from '../utils/settingsTranslations'
+import { normalizeAILanguage, normalizeVoiceLanguage, syncLanguagePreferences } from '../utils/genieLanguage'
 import { normalizeRecommendationMode, syncRecommendationPreferences } from '../utils/recommendationPreferences'
 
 const STORAGE_KEY = 'foodpilot.application-settings.v1'
@@ -8,6 +9,8 @@ const STORAGE_KEY = 'foodpilot.application-settings.v1'
 const defaults = {
   theme: 'light',
   language: 'en',
+  aiLanguage: 'auto',
+  voiceLanguage: 'en',
   fontSize: 'medium',
   reduceMotion: false,
   highContrast: false,
@@ -19,6 +22,8 @@ function normalize(value = {}) {
   return {
     theme: ['light', 'dark', 'system'].includes(value.theme) ? value.theme : defaults.theme,
     language: ['en', 'te', 'hi'].includes(value.language) ? value.language : defaults.language,
+    aiLanguage: normalizeAILanguage(value.aiLanguage),
+    voiceLanguage: normalizeVoiceLanguage(value.voiceLanguage),
     fontSize: ['small', 'medium', 'large'].includes(value.fontSize) ? value.fontSize : defaults.fontSize,
     reduceMotion: value.reduceMotion === true,
     highContrast: value.highContrast === true,
@@ -41,6 +46,7 @@ export function SettingsProvider({ children }) {
 
   useEffect(() => {
     syncRecommendationPreferences(settings)
+    syncLanguagePreferences(settings)
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(settings))
       setSaved(true)

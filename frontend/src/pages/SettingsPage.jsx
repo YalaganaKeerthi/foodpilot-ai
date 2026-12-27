@@ -5,6 +5,7 @@ import {
 } from 'lucide-react'
 import { useSettings } from '../hooks/useSettings'
 import { languages } from '../utils/settingsTranslations'
+import { AI_LANGUAGES, VOICE_LANGUAGES, genieText } from '../utils/genieLanguage'
 import { RECOMMENDATION_MODES } from '../utils/recommendationPreferences'
 
 const themeOptions = [
@@ -104,6 +105,22 @@ export default function SettingsPage() {
             {languages.map(item => <option key={item.value} value={item.value}>{item.native} ({item.label})</option>)}
           </select>
           <p className="text-xs text-app-muted mt-3">{t('Currently translates settings and navigation. Other screens may still use English.')}</p>
+          <div className="mt-5 border-t border-app-border pt-4">
+            <label htmlFor="foodpilot-ai-language" className="text-sm font-semibold">{genieText(settings.language,'aiPref')}</label>
+            <select id="foodpilot-ai-language" value={settings.aiLanguage}
+              onChange={e=>updateSettings({aiLanguage:e.target.value})}
+              className="w-full mt-2 rounded-xl border border-app-border p-3 bg-app-background text-app-text">
+              {AI_LANGUAGES.map(item=><option key={item.value} value={item.value}>{item.label || genieText(settings.language,'auto')}</option>)}
+            </select>
+            <p className="text-xs text-app-muted mt-2">{genieText(settings.language,'aiPrefHint')}</p>
+            <label htmlFor="foodpilot-voice-language" className="block mt-4 text-sm font-semibold">{genieText(settings.language,'voicePref')}</label>
+            <select id="foodpilot-voice-language" value={settings.voiceLanguage}
+              onChange={e=>updateSettings({voiceLanguage:e.target.value})}
+              className="w-full mt-2 rounded-xl border border-app-border p-3 bg-app-background text-app-text">
+              {VOICE_LANGUAGES.map(item=><option key={item.value} value={item.value}>{item.label}</option>)}
+            </select>
+            <p className="text-xs text-app-muted mt-2">{genieText(settings.language,'voiceHint')}</p>
+          </div>
         </Panel>
 
         <Panel Icon={Sparkles} title={t('Personalize Your Genie')} description={t('Choose how Genie ranks matching dishes.')}>

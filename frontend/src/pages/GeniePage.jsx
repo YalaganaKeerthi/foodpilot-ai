@@ -38,7 +38,8 @@ function ChatWorkspace({ initialPrompt }) {
     initialPrompt || ''
   )
 
-  const messagesEndRef = useRef(null)
+  const conversationRef = useRef(null)
+  const latestMessageRef = useRef(null)
 
   const {
     messages,
@@ -55,14 +56,27 @@ function ChatWorkspace({ initialPrompt }) {
   } = useConversation()
 
 
-  // Automatically scroll to the latest message.
-
+  // Scroll only the conversation, not the application viewport.
+  // Keep the start of each new assistant reply (including reading controls)
+  // visible, even when the reply contains many food cards.
   useEffect(() => {
-    if (messages.length > 0 || isLoading || error) {
-      messagesEndRef.current?.scrollIntoView({
-        behavior: 'smooth',
-        block: 'nearest',
-      })
+    const conversation = conversationRef.current
+    if (!conversation) return
+
+    if (isLoading || error) {
+      conversation.scrollTop = conversation.scrollHeight
+      return
+    }
+    if (messages.length === 0) {
+      conversation.scrollTop = 0
+      return
+    }
+    const latest = latestMessageRef.current
+    if (latest) {
+      const top = conversation.scrollTop +
+        latest.getBoundingClientRect().top -
+        conversation.getBoundingClientRect().top - 12
+      conversation.scrollTop = Math.max(0, top)
     }
   }, [messages, isLoading, error])
 
@@ -99,12 +113,11 @@ function ChatWorkspace({ initialPrompt }) {
     <div className="
       bg-white border border-app-border
       rounded-2xl overflow-hidden
-      shadow-sm flex flex-col
-      h-[calc(100dvh-190px)]
-      lg:h-[calc(100dvh-150px)]
-      min-h-[440px]
+      shadow-sm flex flex-col flex-1 min-h-0 w-full
     ">
 
+      {/* Keep header controls reachable even in a short viewport. */}
+      <div className="shrink-0 max-h-[40%] overflow-y-auto">
       {/* Chat Header */}
 
       <ChatHeader
@@ -127,9 +140,12 @@ function ChatWorkspace({ initialPrompt }) {
       </div>
 
 
+      </div>
+
       {/* Scrollable Conversation Area */}
 
       <div
+        ref={conversationRef}
         role="log"
         aria-label="Chat conversation"
         aria-live="polite"
@@ -155,10 +171,11 @@ function ChatWorkspace({ initialPrompt }) {
 
             {/* Conversation Messages */}
 
-            {messages.map((message) => (
+            {messages.map((message, index) => (
 
+              <div key={message.id}
+                ref={index === messages.length - 1 ? latestMessageRef : null}>
               <ChatMessage
-                key={message.id}
                 message={message}
               >
 
@@ -166,15 +183,19 @@ function ChatWorkspace({ initialPrompt }) {
 
                   <div className="space-y-4">
 
-                    {/* Actual MCP Execution Activity */}
-
+                    {/* Technical traces are available to reviewers on demand. */}
                     {message.executions?.length > 0 && (
-
-                      <ToolExecutionList
-                        executions={message.executions}
-                        isDemo={false}
-                      />
-
+                      <details className="rounded-xl border border-app-border px-3 py-2">
+                        <summary className="cursor-pointer rounded text-xs font-medium text-app-muted hover:text-brand-700 focus-visible:outline-2 focus-visible:outline-emerald-600">
+                          {({en:'View AI activity',te:'AI కార్యకలాపాలను చూడండి',hi:'AI गतिविधि देखें'})[settings.language] || 'View AI activity'} · {message.executions.length}
+                        </summary>
+                        <div className="mt-3">
+                          <ToolExecutionList
+                            executions={message.executions}
+                            isDemo={false}
+                          />
+                        </div>
+                      </details>
                     )}
 
 
@@ -226,6 +247,7 @@ function ChatWorkspace({ initialPrompt }) {
                 )}
 
               </ChatMessage>
+              </div>
 
             ))}
 
@@ -266,9 +288,7 @@ function ChatWorkspace({ initialPrompt }) {
             )}
 
 
-            {/* Automatic Scroll Target */}
 
-            <div ref={messagesEndRef} />
 
           </div>
 
@@ -277,14 +297,15 @@ function ChatWorkspace({ initialPrompt }) {
       </div>
 
 
-      {/* Chat Input */}
-
-      <ChatInput
-        value={draft}
-        onChange={setDraft}
-        onSend={handleSend}
-        isLoading={isLoading}
-      />
+      {/* The composer never belongs to the message scrolling area. */}
+      <div className="shrink-0 max-h-[50%] overflow-y-auto">
+        <ChatInput
+          value={draft}
+          onChange={setDraft}
+          onSend={handleSend}
+          isLoading={isLoading}
+        />
+      </div>
 
     </div>
   )

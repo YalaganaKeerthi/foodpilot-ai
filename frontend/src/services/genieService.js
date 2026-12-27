@@ -1,6 +1,7 @@
 
 import { getCurrentUser } from './authService'
 import api, { API_BASE_URL } from './api'
+import { resolveGenieLanguage, genieText, localizedModelReply } from '../utils/genieLanguage'
 import { getRecommendationPreferences, rankRecommendations, recommendationExplanation } from '../utils/recommendationPreferences'
 import {
   notifyCartChanged,
@@ -35,6 +36,7 @@ export async function interpretMessage(message, conversation = {}, onProgress = 
     message: cleanMessage,
     history: Array.isArray(conversation.history) ? conversation.history.slice(-6) : [],
     latest_order_id: conversation.latestOrderId || null,
+    response_language: conversation.responseLanguage || resolveGenieLanguage(cleanMessage),
   }
 
   const token = sessionStorage.getItem('foodpilot_access_token')
@@ -277,13 +279,16 @@ export function normalizeSearchDishes(result) {
 
 export async function generateGenieResponse(message, conversation = {}, onProgress = () => {}) {
   const recommendationPreferences = getRecommendationPreferences()
-  const intent = await interpretMessage(message, conversation, onProgress)
+  const language = resolveGenieLanguage(message)
+  const tr = (key, values) => genieText(language, key, values)
+  const intent = await interpretMessage(message, { ...conversation, responseLanguage: language }, onProgress)
   onProgress('Validated request · selecting the appropriate MCP tool')
 
   const executions = []
 
   const response = {
     content: '',
+    language,
     dishes: [],
     executions,
     budget: null,
@@ -306,7 +311,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
     if (!address || address.length > 500) {
       response.content =
-        'Please provide a valid delivery address before ordering.'
+        tr('address')
 
       return response
     }
@@ -323,7 +328,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
     if (execution.status !== 'success') {
       response.content =
-        'Unable to prepare your order. Check your cart, budget and dietary preferences.'
+        tr('previewFailed')
 
       return response
     }
@@ -335,7 +340,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
       execution.result?.order_placed !== false
     ) {
       response.content =
-        'Unable to verify the order preview.'
+        tr('previewInvalid')
 
       return response
     }
@@ -343,7 +348,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
     response.preview = execution.result
 
     response.content =
-      'Your order preview is ready. Please review the details and explicitly confirm your order.'
+      tr('previewReady')
 
     return response
   }
@@ -354,7 +359,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   if (intent.intent === 'cancel_order') {
     if (!intent.order_id) {
       response.content =
-        'Please provide the order ID you want to cancel.'
+        tr('cancelId')
 
       return response
     }
@@ -371,7 +376,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
     if (execution.status !== 'success') {
       response.content =
-        'Unable to retrieve the requested order.'
+        tr('orderUnavailable')
 
       return response
     }
@@ -380,8 +385,8 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
     response.content =
       execution.result.status === 'PLACED'
-        ? 'Review this order and explicitly confirm cancellation using the button below.'
-        : 'This order is not currently eligible for cancellation.'
+        ? tr('reviewCancel')
+        : tr('notEligible')
 
     return response
   }
@@ -395,18 +400,17 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
     switch (intent.intent) {
       case 'add_to_cart':
         response.content =
-          'Please select Add to Cart on a recommended dish.'
+          tr('selectDish')
         break
 
       case 'track_order':
         response.content =
-          'Please provide your order ID.'
+          tr('orderId')
         break
 
       default:
         response.content =
-          intent.reply ||
-          'I can help you find food, explore restaurants and manage orders.'
+          localizedModelReply(intent.reply, language, intent.intent)
     }
 
     return response
@@ -425,7 +429,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
   if (execution.status !== 'success') {
     response.content =
-      'I could not complete your request. Please try again.'
+      tr('requestFailed')
 
     return response
   }
@@ -447,11 +451,11 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
         intent.max_price ?? result.budget
 
       response.content = response.dishes.length
-        ? `I found ${response.dishes.length} food options matching your saved preferences and requested filters. Review the declared allergens before ordering.`
-        : 'No matching dishes were found in the returned search results. Try adjusting your search.'
+        ? tr('results', { count: response.dishes.length })
+        : tr('noDishes')
 
       if (response.dishes.length && recommendationPreferences.showRecommendationReasons) {
-        response.content += '\n\n' + recommendationExplanation(response.dishes, recommendationPreferences.recommendationMode)
+        response.content += '\n\n' + recommendationExplanation(response.dishes, recommendationPreferences.recommendationMode, language)
       }
 
       break
@@ -463,9 +467,9 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
       response.content = restaurants.length
         ? restaurants.map(restaurant =>
-            `${restaurant.name} — ${restaurant.cuisine}, Rating: ${restaurant.rating}/5`
+            `${restaurant.name} — ${restaurant.cuisine}, ${tr('rating')}: ${restaurant.rating}/5`
           ).join('\n\n')
-        : 'No matching restaurants were found.'
+        : tr('noRestaurants')
 
       break
     }
@@ -473,11 +477,11 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
     case 'get_user_profile':
       response.content = [
-        `Name: ${result.name}`,
-        `City: ${result.city}`,
-        `Diet: ${result.diet}`,
-        `Allergens: ${result.allergens?.join(', ') || 'None specified'}`,
-        `Budget: ₹${result.budget}`,
+        `${tr('name')}: ${result.name}`,
+        `${tr('city')}: ${result.city}`,
+        `${tr('diet')}: ${result.diet}`,
+        `${tr('allergens')}: ${result.allergens?.join(', ') || tr('none')}`,
+        `${tr('budget')}: ₹${result.budget}`,
       ].join('\n\n')
 
       break
@@ -489,10 +493,10 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
             ...result.items.map(item =>
               `${item.name} × ${item.quantity} — ₹${item.subtotal}`
             ),
-            `Total: ₹${result.total}`,
-            `Estimated delivery: ${result.eta_minutes} minutes`,
+            `${tr('total')}: ₹${result.total}`,
+            tr('eta', {minutes:result.eta_minutes}),
           ].join('\n\n')
-        : 'Your cart is currently empty.'
+        : tr('emptyCart')
 
       break
 
@@ -501,14 +505,14 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
       response.tracking = result
 
       response.content =
-        'Here is the latest recorded status of your order.'
+        tr('tracking')
 
       break
 
 
     default:
       response.content =
-        'Your request has been processed.'
+        tr('processed')
   }
 
   return response

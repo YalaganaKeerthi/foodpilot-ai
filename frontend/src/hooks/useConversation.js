@@ -11,6 +11,7 @@ import {
   executeGenieTool,
 } from '../services/genieService'
 import { useAuth } from './useAuth'
+import { resolveGenieLanguage, resolveActionLanguage, genieText, localizeActionMessage } from '../utils/genieLanguage'
 
 function createMessage(role, content, extra = {}) {
   return {
@@ -63,8 +64,8 @@ function getActivePreview(messages) {
 
 function confirmationChoice(message) {
   const normalized = message.toLowerCase().trim().replace(/[.!?]+$/, '')
-  if (/^(yes|yes,? confirm|yes,? confirm (my|the) order|yes,? place (my|the) order|confirm (my|the) order|place my order)$/.test(normalized)) return 'yes'
-  if (/^(no|no,? thanks|do not place (my|the) order|don't place (my|the) order)$/.test(normalized)) return 'no'
+  if (/^(అవును|అవును నిర్ధారించండి|ఆర్డర్ నిర్ధారించండి|हाँ|हां|हाँ पुष्टि करें|ऑर्डर की पुष्टि करें|yes|yes,? confirm|yes,? confirm (my|the) order|yes,? place (my|the) order|confirm (my|the) order|place my order)$/.test(normalized)) return 'yes'
+  if (/^(లేదు|వద్దు|నहीं|नही|no|no,? thanks|do not place (my|the) order|don't place (my|the) order)$/.test(normalized)) return 'no'
   return null
 }
 
@@ -129,6 +130,8 @@ function useConversation() {
 
   const sendMessage = useCallback(async (content) => {
     const message = content.trim()
+    const language = resolveGenieLanguage(message)
+    const tr = (key) => genieText(language,key)
 
     if (
       !message ||
@@ -148,7 +151,7 @@ function useConversation() {
 
     setMessages(previous => [
       ...previous,
-      createMessage('user', message),
+      createMessage('user', message, { language }),
     ])
 
     try {
@@ -158,12 +161,12 @@ function useConversation() {
       let clearPreview = false
 
       if (choice === 'no') {
-        response = { content: 'Order not placed. Your cart remains unchanged.', executions: [] }
+        response = { content: tr('notPlaced'), executions: [] }
         clearPreview = true
       } else if (choice === 'yes') {
         if (activePreview.requires_extra_confirmation === true ||
             activePreview.cart?.requires_extra_confirmation === true) {
-          response = { content: 'This order requires an additional acknowledgement. Please review the current preview and use its confirmation controls.', executions: [] }
+          response = { content: tr('extra'), executions: [] }
         } else {
           setProgress('Submitting your explicitly confirmed order')
           const execution = await executeGenieTool('place_order', {
@@ -174,8 +177,8 @@ function useConversation() {
           const placed = execution.status === 'success' && execution.result?.order_placed === true
           response = {
             content: placed
-              ? 'Your explicitly confirmed order was placed.'
-              : 'Order placement could not be verified. Review the execution result and order status.',
+              ? tr('placed')
+              : tr('placeUnverified'),
             executions: [execution],
             order: placed ? execution.result : null,
           }
@@ -209,6 +212,7 @@ function useConversation() {
           'assistant',
           response.content,
           {
+            language: response.language || language,
             dishes: response.dishes,
             executions: response.executions,
             budget: response.budget,
@@ -222,7 +226,7 @@ function useConversation() {
     } catch {
       if (version === requestVersion.current) {
         setError(
-          'Unable to process your request. Please try again.'
+          tr('chatError')
         )
       }
     } finally {
@@ -254,6 +258,7 @@ function useConversation() {
     }
 
     const version = requestVersion.current
+    const language = resolveActionLanguage(messages)
 
     pendingMutation.current = true
     setProgress(`Running MCP tool: ${toolName}`)
@@ -276,9 +281,10 @@ function useConversation() {
           createMessage(
             'assistant',
             successful
-              ? successMessage
-              : 'Unable to complete this operation.',
+              ? localizeActionMessage(language, successMessage)
+              : genieText(language,'actionFailed'),
             {
+              language,
               executions: [execution],
 
               ...(successful
@@ -305,7 +311,7 @@ function useConversation() {
       }
     }
 
-  }, [])
+  }, [messages])
 
 
   // Add a selected dish to cart.

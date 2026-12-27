@@ -1,3 +1,5 @@
+import { useLocation } from 'react-router-dom'
+
 function AppLayout({
   children,
   sidebar,
@@ -5,11 +7,14 @@ function AppLayout({
   mobileNav,
   footer,
 }) {
+  const { pathname } = useLocation()
+  const isGenie = pathname.replace(/\/+$/, '').toLowerCase() === '/genie'
+
   return (
-    <div className="
-      min-h-dvh bg-app-background
-      text-app-text
-    ">
+    <div className={`
+      min-h-dvh bg-app-background text-app-text
+      ${isGenie ? 'h-dvh overflow-hidden' : ''}
+    `}>
 
       {/* Accessibility Skip Link */}
 
@@ -43,7 +48,8 @@ function AppLayout({
       {/* Main Application Container */}
 
       <div className={`
-        min-h-dvh flex flex-col min-w-0
+        flex flex-col min-w-0
+        ${isGenie ? 'h-dvh min-h-0 overflow-hidden' : 'min-h-dvh'}
         ${sidebar ? 'lg:ml-64' : ''}
         ${
           mobileNav
@@ -56,7 +62,7 @@ function AppLayout({
 
         {header && (
           <div className="
-            sticky top-0 z-30 bg-white
+            sticky top-0 z-30 bg-white shrink-0
           ">
             {header}
           </div>
@@ -67,13 +73,18 @@ function AppLayout({
         <main
           id="main-content"
           tabIndex={-1}
-          className="
+          className={`
             flex-1 min-w-0 w-full
-            p-4 sm:p-6 lg:p-8
-          "
+            ${isGenie
+              ? 'min-h-0 flex flex-col overflow-hidden p-2 sm:p-3 lg:p-4'
+              : 'p-4 sm:p-6 lg:p-8'}
+          `}
         >
 
-          <div className="max-w-7xl mx-auto">
+          <div className={`
+            max-w-7xl mx-auto
+            ${isGenie ? 'w-full flex flex-col flex-1 min-h-0 overflow-hidden' : ''}
+          `}>
             {children}
           </div>
 
@@ -81,7 +92,7 @@ function AppLayout({
 
         {/* Application Footer */}
 
-        {footer && (
+        {footer && !isGenie && (
           <footer className="
             border-t border-app-border
             bg-white

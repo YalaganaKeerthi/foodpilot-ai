@@ -1,3 +1,5 @@
+import { genieText } from './genieLanguage'
+
 export const RECOMMENDATION_MODES = [
   { value: 'balanced', label: 'Smart Balance', description: 'Keep the original matching order.' },
   { value: 'budget', label: 'Budget Saver', description: 'Show lower-priced matches first.' },
@@ -54,7 +56,20 @@ export function rankRecommendations(dishes, mode) {
     .map(item => item.dish)
 }
 
-export function recommendationExplanation(dishes, mode) {
+export function recommendationExplanation(dishes, mode, language = 'en') {
+  if (language !== 'en') {
+    if (!dishes.length) return ''
+    const normalized=normalizeRecommendationMode(mode)
+    const config=metric[normalized]
+    if(!config) return genieText(language,'balanced')
+    const modeLabel=genieText(language,{budget:'budgetMode',express:'expressMode',rated:'ratedMode'}[normalized])
+    const metricLabel=genieText(language,{budget:'priceMetric',express:'etaMetric',rated:'ratingMetric'}[normalized])
+    if(!dishes.some(dish=>numberFor(dish,config.keys)!==null)) return genieText(language,'missing',{mode:modeLabel,metric:metricLabel})
+    const top=dishes[0]
+    const value=numberFor(top,config.keys)
+    const details=value===null?'':normalized==='budget'?` (₹${value})`:` (${value})`
+    return genieText(language,'explain',{mode:modeLabel,metric:metricLabel,name:top.name,details})
+  }
   if (!dishes.length) return ''
   const selected = RECOMMENDATION_MODES.find(item => item.value === normalizeRecommendationMode(mode))
   const config = metric[selected.value]

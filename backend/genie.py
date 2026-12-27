@@ -35,6 +35,7 @@ class GenieRequest(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
     history: list[GenieTurn] = Field(default_factory=list, max_length=6)
     latest_order_id: str | None = Field(default=None, max_length=100)
+    response_language: Literal["en", "te", "hi", "ta", "kn", "ml", "bn", "mr", "gu", "pa", "or", "ur"] = "en"
 
 # Structured intent schema
 
@@ -157,10 +158,40 @@ Rules:
     Use a supplied latest_order_id only when the current request clearly refers
     to that recent order. Do not invent IDs or use ambiguous references.
 
-14. Understand reasonable natural-language requests in multiple languages.
-    If clarification or help is needed, respond in the language of the current
-    user message when possible. Keep all structured intent values canonical.
+14. Interpret natural-language requests in multiple languages, including mixed-language
+    and Romanized requests. Write the reply field in the requested response_language:
+    en English, te Telugu, hi Hindi, ta Tamil, kn Kannada, ml Malayalam,
+    bn Bengali, mr Marathi, gu Gujarati, pa Punjabi, or Odia, ur Urdu.
+    Use natural language appropriate for help or clarification. Keep structured intent
+    enums, IDs and cuisine values canonical; use English search terms to match the
+    catalog, not translations of IDs.
+15. For a general food request (for example "vegetarian food under 400" or
+    "400 రూపాయల లోపు శాకాహార భోజనం చూపించు"), only use dish_name when the
+    user actually names a specific dish (such as dosa, biryani, or paneer tikka).
+    Generic terms such as veg meal, food, dishes or vegetarian options are not
+    specific dish names: set dish_name to null, preserve price/time/rating/cuisine
+    constraints and apply the saved dietary profile and allergen checks.
+    If the user requests a different or stricter diet that is not covered by the
+    saved profile, clarify instead of broadening the request. Never override
+    the user's saved restrictions.
 """
+
+
+def normalize_catalog_search(intent, diet):
+    """Do not turn a broad vegetarian request into a literal catalog dish name."""
+    if intent.intent != "search_food" or intent.dish_id or not intent.dish_name:
+        return intent
+    name = " ".join(intent.dish_name.casefold().strip().split())
+    vegetarian = {"veg", "vegetarian", "veg food", "vegetarian food",
+                  "veg meal", "veg meals", "vegetarian meal", "vegetarian meals",
+                  "veg dish", "veg dishes", "vegetarian dish", "vegetarian dishes",
+                  "veg options", "vegetarian options", "vegetarian food options",
+                  "veg food options", "veg meal options", "vegetarian meal options"}
+    # Jain/vegetarian saved profiles already enforce vegetarian restrictions
+    # in the shared search logic. Never broaden a stricter request for other diets.
+    if diet in {"veg", "jain"} and name in vegetarian:
+        intent.dish_name = None
+    return intent
 
 
 # Gemini client
@@ -222,6 +253,7 @@ def interpret_message(
         "message": message,
         "history": [turn.model_dump() for turn in data.history],
         "latest_order_id": data.latest_order_id,
+        "response_language": data.response_language,
         "profile": {
             "city": user["city"],
             "diet": user["diet"],
@@ -249,6 +281,8 @@ def interpret_message(
         intent = GenieIntent.model_validate_json(
             response.text
         )
+
+        intent = normalize_catalog_search(intent, user["diet"])
 
         if intent.max_price is not None:
             intent.max_price = min(
@@ -311,6 +345,7 @@ def interpret_message_stream(
         "message": message,
         "history": [turn.model_dump() for turn in data.history],
         "latest_order_id": data.latest_order_id,
+        "response_language": data.response_language,
         "profile": {
             "city": user["city"],
             "diet": user["diet"],
@@ -349,6 +384,8 @@ def interpret_message_stream(
             if not parts:
                 raise ValueError("Empty model response")
             intent = GenieIntent.model_validate_json("".join(parts))
+            intent = normalize_catalog_search(intent, user["diet"])
+
             if intent.max_price is not None:
                 intent.max_price = min(intent.max_price, budget)
             yield event("intent", intent=intent.model_dump())
