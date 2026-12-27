@@ -50,6 +50,22 @@ Search results depend on the saved profile, available dataset coverage, and supp
 | Application settings | Separate Profile and Settings pages; Light, Dark and System themes; English, Telugu and Hindi localization for Settings/navigation; text size, reduced motion, contrast settings, and persistent device preferences. |
 | Evaluation experience | Test-account/evaluation access and a dedicated MCP Console for technical reviewers. |
 
+## Feature status and bonus verification
+
+| Requirement | Implementation / verification status |
+| --- | --- |
+| M1 Auth and profile | Sign-up/login, JWT bearer authentication, diet, allergens, city, address and budget implemented. User-specific cart/order authorization is enforced in code. |
+| M2 Commerce API | Seeded catalog, price/diet/rating/ETA filters, cart, preview, orders, cancellation and simulated order-status lifecycle implemented. |
+| M3 MCP | Remote Streamable HTTP, ten tools, typed input constraints and bearer-authenticated operations. Production connection and tool calls verified in a real MCP Inspector session; tool result payloads are JSON dictionaries. |
+| M4 Genie | Natural-language interpretation, bounded conversation context, discovery follow-ups, explicit preview and confirmation, visible tool trace. Some multi-turn edits and ambiguous/unsupported requests remain limited; see evaluation. |
+| M5 Guardrails | Backend revalidates cart safety/budget and confirmation ownership, expiry, reuse and extra acknowledgement for orders above INR 2,000. Direct allergen rejection and fabricated-confirmation rejection were tested. Private injection/hidden tests have not been independently passed or verified. |
+| M6 Evaluations | 32 custom intent-interpretation cases were tested separately; 25 of the supplied 40 prompts were attempted through the live Genie/MCP workflow. See the measured report below; it is not a hidden-test score. |
+| Streaming / tracking | Processing progress and tool activity are exposed; order tracking and refresh are implemented. Full model-token streaming and pushed delivery-status events are not claimed. |
+| Voice ordering | Browser voice input fills a reviewable draft; opt-in Read aloud plays the reply. Both tested manually. Availability depends on browser/device. |
+| Hinglish / languages | Mixed Romanized Hindi-English search input was manually tested with vegetarian food under INR 300. Multiple conversation-language choices are implemented; not all language combinations or Hinglish output are independently verified. |
+| Time-aware suggestions | Welcome card selects breakfast/lunch/snack/dinner/late-night search using India time. Boundary tests, frontend build and live search invocation verified; a suggested dish may have no eligible results. |
+| Group orders / weather | Not implemented; future scope. |
+
 ## Architecture
 
 ```mermaid
@@ -90,6 +106,34 @@ The frontend interprets Genie requests through the backend and invokes structure
 Use a compatible MCP client that supports Streamable HTTP and bearer authentication. Register or sign in through the application, or use the documented authorized evaluation workflow. For API-based setup, the authentication operations are described in the [Swagger UI](https://foodpilot-ai-backend.onrender.com/docs); use the access token returned by the appropriate authentication operation. Keep tokens private and never place them in public source code or screenshots.
 
 In your client's connection settings, provide the MCP endpoint and the bearer token, then discover the tools (MCP `tools/list`). Client support for remote MCP endpoints and bearer authentication varies. The app's dedicated MCP Console is an alternative for inspecting the integration. The server restricts origins; a browser client running on localhost may be denied even when the deployed web app works.
+
+### Automated reviewer token (required contract)
+
+The public evaluation endpoint creates a fresh test user for the supplied profile and returns a bearer token. Test users are isolated from other accounts and the seeded dataset uses demo orders, with no real payment or delivery. Do not reuse or publish tokens.
+
+**Windows CMD:**
+
+```cmd
+curl.exe -X POST "https://foodpilot-ai-backend.onrender.com/api/eval/token" -H "Content-Type: application/json" -d "{\"diet\":\"veg\",\"allergens\":[\"peanut\"],\"city\":\"Bengaluru\",\"budget\":500}"
+```
+
+**Bash:**
+
+```bash
+curl -X POST 'https://foodpilot-ai-backend.onrender.com/api/eval/token' \
+  -H 'Content-Type: application/json' \
+  --data '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+Expected response shape (placeholder, not a real token):
+
+```json
+{"token":"<fresh-evaluation-token>"}
+```
+
+Supported profile diets: `veg`, `jain`, `eggetarian`, `nonveg`. Connect an MCP client using Streamable HTTP at `https://foodpilot-ai-backend.onrender.com/mcp` and the header `Authorization: Bearer <fresh-evaluation-token>`. Discover the tools, then call `get_user_profile` to verify the test profile. The required eight commerce tool names are included in the table below, with two additional discovery/profile tools.
+
+For a browser-only demo, use **Try Evaluation Mode** on the [login page](https://foodpilot-ai-virid.vercel.app/login) instead of a shared personal test login. A fresh test login can also be registered in the app. Render cold starts and evaluation endpoint/model rate limits may require waiting and retrying; do not bypass restrictions.
 
 | Tool | Purpose |
 | --- | --- |
@@ -245,6 +289,19 @@ The local Vite development proxy in the repository can be used to access the dep
 - Genie offers 12 conversation language choices: English, Telugu, Hindi, Tamil, Kannada, Malayalam, Bengali, Marathi, Gujarati, Punjabi, Odia and Urdu. Script detection supports the listed scripts; Devanagari defaults to Hindi, and explicit language selection is recommended for Marathi or Romanized/mixed-language text. Browser dictation and opt-in reading aloud depend on available browser/device voices and speech services. Review and send the transcript manually. The app interface is still localized in the original three languages; menu names, technical tool traces and some cards/controls retain their original language. The added language templates and speech availability require live language-by-language testing. Food and restaurant searches support server-backed pagination with total counts. Generic follow-ups such as “I need more” reuse the latest search filters and avoid repeated IDs. “Show all” retrieves successive matching pages (up to 100 records per MCP call), with 24 cards per displayed page; incomplete or changed results are reported instead of claiming completeness. Dietary and allergen checks, city and budget restrictions remain in force for food search. Restaurant availability alone does not establish dish safety. Existing explicit order and cancellation confirmation controls remain authoritative.
 - Email/password and evaluation authentication are implemented. Google OAuth and further integrations are future improvements.
 - Settings are stored on the current device/browser; personal profile and order data are backend-managed.
+
+## AI usage log
+
+AI assistance was used during development. The list below records the major types of assistance rather than claiming an entirely unaided implementation.
+
+| Area | AI assistance | Developer verification |
+| --- | --- | --- |
+| Planning and architecture | ChatGPT helped organize phases, data/API/MCP design and guardrail trade-offs. | Reviewed architecture and configured the local project. |
+| Implementation and UX | ChatGPT helped draft, revise and generate implementation code and patches for backend/frontend, Genie, settings, pagination, voice/language and time-aware suggestions. | Applied patches, inspected changes, ran builds and tried the features. |
+| Debugging and deployment | ChatGPT helped diagnose errors and suggest configuration, Git, Render and Vercel steps. | Ran commands locally, maintained the repository and verified deployed functionality. |
+| Testing and documentation | ChatGPT helped construct evaluation scripts, analyze actual failures, draft fixes and prepare README/architecture documentation. | Executed live evaluations, tested MCP Inspector and confirmed browser interactions. Reported results are from actual runs, including failures and errors. |
+
+Runtime AI: Genie uses Gemini to interpret natural-language requests into validated intents. The server, not the model, enforces authentication, cart safety, budgets and order confirmation. AI-generated implementation suggestions are not evidence of correctness until tested. The recorded workflow evaluation has limitations, including incomplete provider cost information and unverified private hidden tests.
 
 ## Developer
 
