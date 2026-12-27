@@ -121,3 +121,148 @@ Genie's welcome screen recommends a meal search based on the current time in Ind
 
 Test: `node --test frontend/tests/timeSuggestions.test.mjs`.
 <!-- TIME_SUGGESTIONS_END -->
+
+
+## 9. Database Model and Relationships
+
+FoodPilot AI uses Supabase PostgreSQL with seven relational tables and 63 columns. The schema was verified directly against the deployed database using PostgreSQL information_schema queries.
+
+### Entity Relationship Diagram
+
+```mermaid
+erDiagram
+    users ||--o{ cart_items : owns
+    users ||--o{ order_confirmations : requests
+    users ||--o{ orders : places
+    restaurants ||--o{ dishes : offers
+    dishes ||--o{ cart_items : selected_in
+    order_confirmations ||--o| orders : authorizes
+    orders ||--o{ order_items : contains
+    dishes ||--o{ order_items : referenced_by
+    restaurants ||--o{ order_items : supplies
+
+    users {
+        uuid id PK
+        text name
+        text email UK
+        text password_hash
+        text city
+        text address
+        double lat
+        double lng
+        text diet
+        array allergens
+        numeric budget
+        boolean is_eval_user
+        timestamptz created_at
+    }
+
+    restaurants {
+        text id PK
+        text name
+        text city
+        text cuisine
+        text description
+        double lat
+        double lng
+        numeric rating
+        text open_hours
+        boolean is_open
+        integer price_band
+    }
+
+    dishes {
+        text id PK
+        text restaurant_id FK
+        text name
+        text veg_type
+        boolean jain_friendly
+        integer spice_level
+        array allergens
+        numeric price
+        integer prep_minutes
+        numeric rating
+    }
+
+    cart_items {
+        uuid id PK
+        uuid user_id FK
+        text dish_id FK
+        integer quantity
+        timestamptz created_at
+    }
+
+    order_confirmations {
+        uuid id PK
+        uuid user_id FK
+        jsonb cart_snapshot
+        numeric total
+        boolean requires_extra_confirmation
+        boolean used
+        timestamptz expires_at
+        timestamptz created_at
+    }
+
+    orders {
+        uuid id PK
+        uuid user_id FK
+        uuid confirmation_id FK, UK
+        numeric total
+        text delivery_address
+        integer eta_minutes
+        text status
+        timestamptz created_at
+        timestamptz cancelled_at
+    }
+
+    order_items {
+        uuid id PK
+        uuid order_id FK
+        text dish_id FK
+        text dish_name
+        integer quantity
+        numeric unit_price
+        text restaurant_id FK
+    }
+```
+
+### Table Responsibilities
+
+| Table | Responsibility |
+| --- | --- |
+| users | Authentication, hashed passwords, delivery profile, dietary preferences, allergens, budget and evaluation account identification. |
+| restaurants | Restaurant catalog, cuisine, location, ratings, operating hours and availability. |
+| dishes | Restaurant menu items, prices, dietary classifications, allergen declarations and preparation times. |
+| cart_items | User-specific dish selections and quantities before checkout. |
+| order_confirmations | Cart snapshots, preview totals, expiration, additional approval requirements and confirmation reuse protection. |
+| orders | Confirmed demo orders, delivery details, estimated delivery time, status and cancellation timestamps. |
+| order_items | Individual ordered dishes, recorded names, quantities, unit prices and restaurant references. |
+
+### Data Integrity and Safety
+
+- All seven tables have an id primary key.
+- Nine foreign-key relationships maintain referential integrity across users, restaurants, dishes, carts, confirmations and orders.
+- Unique user emails prevent duplicate email identities.
+- A unique orders.confirmation_id prevents multiple order records from referencing the same confirmation.
+- Cart ownership is associated with the authenticated user.
+- Confirmation snapshots support checkout consistency validation.
+- Dietary, allergen, budget and approval rules are independently enforced by backend application logic.
+- Password hashes and private profile information must not be exposed through public responses or logs.
+
+### Database Design Trade-offs
+
+| Design decision | Benefit | Trade-off |
+| --- | --- | --- |
+| PostgreSQL relational database | Referential integrity and transactional commerce operations | Requires database connectivity and schema management |
+| UUID identifiers for user and order records | Independently generated identifiers | Larger storage and indexes than integer identifiers |
+| Text identifiers for catalog records | Preserves supplied dataset identifiers | Larger keys than compact numeric identifiers |
+| JSONB confirmation snapshots | Captures cart state for checkout consistency checks | Requires application-level snapshot validation |
+| Recorded dish names and unit prices in order items | Preserves purchase details when catalog values change | Duplicates selected catalog information |
+| Numeric monetary fields | Avoids binary floating-point representation for stored prices | Requires consistent decimal handling in application code |
+| Array-based allergen storage | Simplifies representation of multiple allergens | Requires normalization and careful matching |
+| Shared REST and MCP business logic | Consistent safety and authorization across interfaces | Both interfaces depend on shared backend availability |
+| Managed Supabase PostgreSQL | Reduces infrastructure management | External service availability and free-tier limits |
+| Seeded catalog and simulated orders | Reproducible challenge evaluation without real payments | Does not represent live restaurant inventory or fulfilment |
+
+The data model supports the challenge prototype. Production expansion would require additional operational monitoring, migration management, payment integration and live merchant inventory synchronization.
+
