@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import {
   Palette, Sun, Moon, Monitor, Languages, Accessibility,
-  ShieldCheck, Plug, Headphones, Sparkles, Lock, Check, RotateCcw, ArrowUpRight,
+  ShieldCheck, Headphones, Sparkles, Lock, Check, RotateCcw, ArrowUpRight,
 } from 'lucide-react'
 import { useSettings } from '../hooks/useSettings'
 import { languages } from '../utils/settingsTranslations'
@@ -157,17 +157,6 @@ export default function SettingsPage() {
             ))}
           </ul>
           <button type="button" className={`${linkClass} mt-4`} onClick={() => navigate('/safeplate')}>{t('View SafePlate')} <ArrowUpRight size={16} /></button>
-        </Panel>
-
-        <Panel Icon={Plug} title={t('Connect AI Assistants')} description={t('Use FoodPilot with compatible external AI assistants.')}>
-          <details className="rounded-xl border border-app-border p-3">
-            <summary className="cursor-pointer font-semibold text-sm">{t('Connection guide')}</summary>
-            <p className="text-sm text-app-muted mt-3">{t('Choose an MCP client that supports Streamable HTTP and bearer authentication.')}</p>
-            <p className="text-xs text-app-muted mt-3">{t('Server URL')}</p>
-            <code className="block mt-1 text-xs break-all bg-app-background p-2 rounded-lg select-all">https://foodpilot-ai-backend.onrender.com/mcp</code>
-            <p className="text-xs text-app-muted mt-3">{t('Use an authorized access token. Never share it publicly.')}</p>
-            <button type="button" className={`${linkClass} mt-3`} onClick={() => navigate('/mcp')}>{t('Technical connection tools')} <ArrowUpRight size={16} /></button>
-          </details>
         </Panel>
 
         <Panel Icon={Headphones} title={t('Help & Support')} description={t('Find answers about Genie, safety, and orders.')}>

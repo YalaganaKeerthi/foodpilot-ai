@@ -1,534 +1,248 @@
+# FoodPilot AI
 
+**Smarter choices. Safer meals.**
 
-\# FoodPilot AI
+FoodPilot AI is a personalized, safety-aware food ordering prototype built for the **Twiggy Genie AI Engineer Build Challenge**. It lets users discover food, manage a cart and confirm demo orders through a conversational web application or compatible external AI assistants using the Model Context Protocol (MCP).
 
+## Live application
 
+| Resource | Link |
+| --- | --- |
+| FoodPilot AI web app | [Open application](https://foodpilot-ai-virid.vercel.app/login) |
+| Reviewer evaluation | [Open evaluation mode](https://foodpilot-ai-virid.vercel.app/evaluation) |
+| Backend health | [Health endpoint](https://foodpilot-ai-backend.onrender.com/api/health) |
+| REST API documentation | [FastAPI Swagger UI](https://foodpilot-ai-backend.onrender.com/docs) |
+| MCP endpoint | `https://foodpilot-ai-backend.onrender.com/mcp` |
+| Source code | [GitHub repository](https://github.com/YalaganaKeerthi/foodpilot-ai) |
 
-\### Smarter Choices. Safer Meals.
+The backend is hosted on a free Render service. An idle service may take time to wake up; retry after the health endpoint responds.
 
+## Quick evaluator walkthrough
 
+1. Open the live web app and select **Try Evaluation Mode**, or register a test account.
+2. Use a Bengaluru profile with vegetarian preferences, a test budget of ₹500, and a listed peanut allergy to exercise the seeded food data.
+3. Open **Twiggy Genie** and ask for food under your budget. Inspect the actual MCP tool activity and SafePlate analysis.
+4. Choose a recommendation mode: **Smart Balance**, **Budget Saver**, **Express Delivery**, or **Top Rated**. Search again to see ranking of returned matches.
+5. Add an eligible dish to the cart. Request an order preview and review its address, cost, and safety information.
+6. Place an order only through explicit confirmation. View its recorded status in **My Orders**; cancel an eligible demo order only after confirmation.
+7. Open **Settings** to try appearance, language, accessibility, and Genie preferences. The dedicated **MCP Console** shows technical connection and tool information.
 
-FoodPilot AI is an intelligent food ordering platform designed to enable
+Example Genie prompts:
 
-personalized, safety-aware food discovery and ordering through AI assistants
+- Find vegetarian food under 500 rupees.
+- Find dosa under 350 rupees.
+- Show my cart.
+- Prepare my order.
+- Track my order with the order ID shown after confirmation.
 
-using the Model Context Protocol (MCP).
+Search results depend on the saved profile, available dataset coverage, and supported intent filters.
 
+## Core features
 
+| Feature | What it does |
+| --- | --- |
+| Twiggy Genie | Interprets natural-language requests and invokes real MCP tools; exposes tool arguments, completion status, and duration. |
+| SafePlate | Uses saved dietary preferences and listed allergen information to validate food selection. Backend checks are applied again to cart and ordering operations. |
+| Smart recommendations | Ranks returned eligible dishes by matching order, price, delivery estimate, or rating; optional explanation identifies why the leading option was ranked first. |
+| User-controlled ordering | Cart management, budget enforcement, order preview, explicit order confirmation, tracking, and explicit cancellation. |
+| Personal profile | City, address, dietary preferences, allergens, and food budget. |
+| Application settings | Separate Profile and Settings pages; Light, Dark and System themes; English, Telugu and Hindi localization for Settings/navigation; text size, reduced motion, contrast settings, and persistent device preferences. |
+| Evaluation experience | Test-account/evaluation access and a dedicated MCP Console for technical reviewers. |
 
-Built for the Twiggy Genie AI Engineer Build Challenge.
-
-
-
-\## Project Overview
-
-
-
-FoodPilot AI combines food discovery, dietary preferences, allergen
-
-validation, budget-aware recommendations, cart management and order
-
-execution into a unified platform.
-
-
-
-The project enables AI assistants to interact with food ordering services
-
-through structured MCP tools while maintaining user control and safety.
-
-
-
-\## Key Features
-
-
-
-\- AI-powered food ordering interface
-
-\- MCP-based food ordering tools
-
-\- Restaurant and dish discovery
-
-\- Personalized dietary preferences
-
-\- Allergen conflict detection
-
-\- Budget-aware food selection
-
-\- Cart management
-
-\- Explicit order confirmation
-
-\- Order tracking and cancellation
-
-\- JWT-based authentication
-
-\- Evaluation mode for reviewers
-
-\- Responsive React frontend
-
-
-
-\## Technology Stack
-
-
-
-| Layer | Technology |
-
-|---|---|
-
-| Frontend | React, Vite, Tailwind CSS |
-
-| Backend | Python, FastAPI |
-
-| Database | PostgreSQL |
-
-| ORM | SQLAlchemy |
-
-| AI Integration | Model Context Protocol (MCP) |
-
-| Authentication | JWT, Argon2 |
-
-| API Communication | Axios, REST APIs |
-
-| Icons | Lucide React |
-
-| Version Control | Git, GitHub |
-
-
-
-\## System Architecture
-
-
+## Architecture
 
 ```mermaid
-
 flowchart TD
-
-&#x20;   A\[User] --> B\[React Frontend]
-
-&#x20;   C\[External AI Assistant] --> D\[MCP Server]
-
-&#x20;   B --> E\[FastAPI Backend]
-
-&#x20;   D --> F\[Shared Business Logic]
-
-&#x20;   E --> F
-
-&#x20;   F --> G\[Food Safety Validation]
-
-&#x20;   F --> H\[Cart and Order Management]
-
-&#x20;   F --> I\[Restaurant and Dish Discovery]
-
-&#x20;   G --> J\[(PostgreSQL)]
-
-&#x20;   H --> J
-
-&#x20;   I --> J
-
+    U["User"] --> W["React / Vite web app"]
+    X["Compatible external AI client"] --> M["MCP endpoint /mcp"]
+    W --> R["FastAPI REST endpoints"]
+    W --> M
+    R --> G["Genie intent interpretation"]
+    R --> B["Shared business logic"]
+    M --> B
+    B --> S["SafePlate validation"]
+    B --> C["Commerce, cart and orders"]
+    S --> P[("Supabase PostgreSQL")]
+    C --> P
 ```
 
+The frontend interprets Genie requests through the backend and invokes structured MCP tools. Both REST and MCP operations use the backend business logic and the authenticated user's saved profile. Personalization reorders already returned eligible results; it does not override backend filters or validation.
 
+### Technology stack
 
-\## Project Structure
+| Layer | Technology |
+| --- | --- |
+| Frontend | React, Vite, Tailwind CSS, Lucide React |
+| Backend | Python, FastAPI, Uvicorn |
+| Data | Supabase PostgreSQL, SQLAlchemy |
+| Integration | MCP Streamable HTTP, REST, Axios |
+| Authentication | JWT bearer tokens, Argon2 password hashing |
+| Hosting | Vercel frontend, Render backend |
 
+## MCP integration
 
+- **Transport:** Streamable HTTP
+- **Endpoint:** `https://foodpilot-ai-backend.onrender.com/mcp`
+- **Authentication:** `Authorization: Bearer <authorized-access-token>`
+- **Tools:** 10
+
+Use a compatible MCP client that supports Streamable HTTP and bearer authentication. Register or sign in through the application, or use the documented authorized evaluation workflow. For API-based setup, the authentication operations are described in the [Swagger UI](https://foodpilot-ai-backend.onrender.com/docs); use the access token returned by the appropriate authentication operation. Keep tokens private and never place them in public source code or screenshots.
+
+In your client's connection settings, provide the MCP endpoint and the bearer token, then discover the tools (MCP `tools/list`). Client support for remote MCP endpoints and bearer authentication varies. The app's dedicated MCP Console is an alternative for inspecting the integration. The server restricts origins; a browser client running on localhost may be denied even when the deployed web app works.
+
+| Tool | Purpose |
+| --- | --- |
+| `get_user_profile` | Retrieve the authenticated user's saved preferences. |
+| `search_restaurants` | Find matching restaurants. |
+| `get_menu` | Retrieve a restaurant's menu. |
+| `search_food` | Find dishes using supported search filters and user preferences. |
+| `add_to_cart` | Add an eligible dish to the authenticated user's cart. |
+| `view_cart` | View the current cart and its validation information. |
+| `preview_order` | Prepare an order and return a confirmation identifier; does not place the order. |
+| `place_order` | Place an order only with a valid confirmation identifier and explicit approval. |
+| `track_order` | Retrieve an authorized order's status. |
+| `cancel_order` | Cancel an eligible order only with explicit approval. |
+
+The normal ordering sequence is search → select dish → add to cart → preview → explicit confirmation → placed order → track or cancel. Do not issue a placement or cancellation command until the user has reviewed and approved the action.
+
+## Local development
+
+### Project structure
 
 ```text
-
 foodpilot-ai/
-
-├── backend/
-
-│   ├── auth.py
-
-│   ├── cart.py
-
-│   ├── commerce.py
-
-│   ├── database.py
-
-│   ├── delivery.py
-
-│   ├── main.py
-
-│   ├── mcp\_server.py
-
-│   ├── orders.py
-
-│   ├── safety.py
-
-│   ├── seed\_database.py
-
-│   ├── requirements.txt
-
-│   └── .env.example
-
-├── dataset/
-
-│   ├── dishes.csv
-
-│   ├── dishes.json
-
-│   ├── restaurants.csv
-
-│   ├── restaurants.json
-
-│   ├── intents.json
-
-│   └── README.md
-
-├── frontend/
-
-│   ├── public/
-
-│   ├── src/
-
-│   │   ├── components/
-
-│   │   ├── context/
-
-│   │   ├── hooks/
-
-│   │   ├── pages/
-
-│   │   ├── routes/
-
-│   │   ├── services/
-
-│   │   └── utils/
-
-│   ├── package.json
-
-│   └── .env.example
-
-├── .gitignore
-
-├── openapi.json
-
-└── README.md
-
+  backend/
+    auth.py
+    cart.py
+    commerce.py
+    database.py
+    delivery.py
+    genie.py
+    main.py
+    mcp_server.py
+    orders.py
+    safety.py
+    seed_database.py
+    requirements.txt
+    .env.example
+  dataset/
+    restaurants.json / restaurants.csv
+    dishes.json / dishes.csv
+    intents.json
+    README.md
+  frontend/
+    src/
+      components/
+      context/
+      hooks/
+      pages/
+      routes/
+      services/
+      utils/
+    package.json
+    vite.config.js
+    .env.example
+  openapi.json
+  README.md
 ```
 
+### Backend
 
+Prerequisites: Python, PostgreSQL or a Supabase project, Node.js/npm, and Git.
 
-\## Local Installation
-
-
-
-\### Prerequisites
-
-
-
-\- Python
-
-\- Node.js and npm
-
-\- PostgreSQL
-
-\- Git
-
-
-
-\### Backend Setup
-
-
-
-Navigate to the backend directory:
-
-
+From the repository root:
 
 ```bash
-
 cd backend
-
 python -m venv venv
-
 ```
 
+Activate the virtual environment:
 
-
-Activate the virtual environment on Windows:
-
-
-
-```cmd
-
-venv\\Scripts\\activate
-
+```bat
+venv\Scripts\activate.bat
 ```
 
-
-
-For Linux or macOS:
-
-
+On Linux/macOS, use `source venv/bin/activate`.
 
 ```bash
-
-source venv/bin/activate
-
-```
-
-
-
-Install dependencies:
-
-
-
-```bash
-
 pip install -r requirements.txt
-
 ```
 
+Create a backend `.env` using `.env.example` as a reference. Set the database connection URL, a unique JWT secret, and any required Genie or deployment configuration. Configure only trusted origins for browser access; do not disable MCP origin validation.
 
-
-Create a `.env` file using `.env.example` as a reference.
-
-
-
-Configure the PostgreSQL connection and generate a secure JWT secret.
-
-
-
-Initialize and seed the database:
-
-
+For a new development database, initialize/seed it using the project script as appropriate:
 
 ```bash
-
-python seed\_database.py
-
+python seed_database.py
+python -m uvicorn main:app --host 127.0.0.1 --port 8001
 ```
 
+Never seed or reset a production database unintentionally. The local API docs are at `http://localhost:8001/docs`.
 
+### Frontend
 
-Start the FastAPI backend:
-
-
-
-```bash
-
-uvicorn main:app --host 0.0.0.0 --port 8000
-
-```
-
-
-
-API documentation:
-
-
-
-http://localhost:8000/docs
-
-
-
-\### Frontend Setup
-
-
-
-Open a separate terminal:
-
-
+In a separate terminal:
 
 ```bash
-
 cd frontend
-
 npm install
-
 ```
 
+For a local backend, configure `frontend/.env` with:
 
-
-Create a `.env` file using the frontend `.env.example` configuration.
-
-
-
-Start the development server:
-
-
+```dotenv
+VITE_API_BASE_URL=http://localhost:8001
+```
 
 ```bash
-
 npm run dev
-
 ```
 
+Open `http://localhost:5173`. A local backend must permit the exact development origin in its configuration.
 
-
-Open:
-
-
-
-http://localhost:5173
-
-
-
-\### Production Build
-
-
+To build the production frontend, configure `VITE_API_BASE_URL` with the deployed backend URL and run:
 
 ```bash
-
-npm run lint
-
 npm run build
-
 ```
 
-
-
-\## Authentication
-
-
-
-FoodPilot AI supports:
-
-
-
-\- Regular user registration
-
-\- Email and password authentication
-
-\- Evaluation mode
-
-\- JWT-based session management
-
-\- Protected application routes
-
-\- Logout and local token removal
-
-
-
-Evaluation mode allows reviewers to access the application without
-
-creating a regular account.
-
-
-
-\## Food Safety
-
-
-
-FoodPilot AI incorporates safety-aware ordering through:
-
-
-
-\- Vegetarian, Jain, eggetarian and non-vegetarian preferences
-
-\- Allergen conflict detection
-
-\- Budget validation
-
-\- Cart safety checks
-
-\- Explicit confirmation before order placement
-
-\- Explicit confirmation before order cancellation
-
-
-
-Safety checks depend on the accuracy and completeness of the
-
-available food and allergen data.
-
-
-
-\## MCP Integration
-
-
-
-The MCP server is designed to expose structured food ordering
-
-capabilities to compatible external AI assistants.
-
-
-
-The supported workflows include:
-
-
-
-\- User profile retrieval
-
-\- Food discovery
-
-\- Dietary safety validation
-
-\- Cart management
-
-\- Order placement
-
-\- Order status retrieval
-
-\- Order cancellation
-
-
-
-Detailed MCP connection instructions will be added after deployment.
-
-
-
-\## Security
-
-
-
-\- Password hashing using Argon2
-
-\- JWT-based authentication
-
-\- Backend authorization checks
-
-\- Protected frontend routes
-
-\- Environment-based secret configuration
-
-\- Sensitive files excluded from version control
-
-\- Explicit confirmation for order operations
-
-
-
-\## Current Development Status
-
-
-
-\- Backend implementation: Completed
-
-\- Database integration: Completed
-
-\- MCP tools: Implemented
-
-\- Frontend authentication: Implemented
-
-\- Frontend functional integration: In progress
-
-\- Cloud deployment: Pending
-
-\- End-to-end testing: In progress
-
-
-
-\## Developer
-
-
-
-\*\*Keerthi Yalagana\*\*
-
-
-
-B.Tech - Electronics and Communication Engineering
-
-
-
-Shri Vishnu Engineering College for Women
-
-
-
-Developed as an individual submission for the Twiggy Genie
-
-AI Engineer Build Challenge.
-
-
-
+The local Vite development proxy in the repository can be used to access the deployed REST API from the browser. MCP origin restrictions still apply; verify the remote MCP integration from the authorized deployed web application.
+
+## Security and validation
+
+- Argon2 password hashing and authenticated JWT sessions.
+- Backend authorization checks and protected application routes.
+- Environment-based secret configuration; do not commit credentials or access tokens.
+- Dietary and listed-allergen checks, budget checks, validated cart quantities, and explicit confirmation for order placement and cancellation.
+- Strict MCP origin/host protection.
+- Safety and user approval remain mandatory regardless of recommendation mode.
+
+### Verification checklist
+
+- Registration, login, logout, refresh, and protected routes.
+- Profile saving and persisted preferences.
+- Food search using a supported city; filter and safety checks.
+- Cart quantity changes, budget checks, invalid dish/quantity handling.
+- Preview without placing an order; explicit confirmation and prevention of repeated confirmation.
+- Order tracking and explicit cancellation.
+- MCP tool discovery, actual tool execution, and authenticated requests.
+- Settings persistence, recommendation ranking, keyboard accessibility, and responsive layout.
+- Production build, deployment, and live application/health checks.
+
+## Scope and limitations
+
+- This is a challenge prototype using a seeded food dataset and recorded demo orders, not a live restaurant marketplace or payment/delivery platform.
+- Food safety checks depend on available ingredient and allergen declarations; they cannot establish the absence of cross-contact or undisclosed allergens. Always verify ingredients before ordering.
+- Recommendation modes rank returned matches, not the entire dataset; missing ranking metrics retain their original relative order after known metrics.
+- Localization currently covers Settings and navigation rather than every application screen or all AI responses.
+- Email/password and evaluation authentication are implemented. Google OAuth and further integrations are future improvements.
+- Settings are stored on the current device/browser; personal profile and order data are backend-managed.
+
+## Developer
+
+**Keerthi Yalagana**  
+B.Tech – Electronics and Communication Engineering  
+Shri Vishnu Engineering College for Women, Bhimavaram
+
+Individual submission for the Twiggy Genie AI Engineer Build Challenge.
