@@ -114,3 +114,10 @@ See [evaluation/README.md](evaluation/README.md) for secure credentials, result 
 - The web interpreter receives up to six recent text turns and the latest known order ID to resolve bounded follow-ups. Backend checks remain authoritative.
 - The authenticated `/api/genie/interpret/stream` endpoint streams genuine Gemini chunk progress as newline-delimited JSON. Only the final schema-validated intent is used for MCP execution; raw partial model JSON is not displayed. The interface then reports actual MCP tool milestones and presents the validated result. The original non-streaming endpoint remains available for evaluation.
 - Genie offers 12 conversation language choices with deterministic localized result templates. The backend interprets the requested language and maps dish/cuisine searches to catalog terms; generic vegetarian names are normalized only when compatible with the saved diet, without changing server-side restrictions or price caps. Script detection defaults Devanagari to Hindi, while explicit selection supports Marathi and Romanized/mixed language requests. Browser-dependent voice dictation fills the editable draft only. Optional read-aloud uses a matching browser/device voice when available, does not speak automatically, and stops when dictation begins. The browser may use its speech provider; the FoodPilot backend receives only submitted text. Menu data, technical traces and some controls retain their original representations. Google OAuth is not implemented.
+
+<!-- TIME_SUGGESTIONS_START -->
+### Time-aware food discovery
+Genie's welcome screen recommends a meal search based on the current time in India (breakfast, lunch, evening snacks, dinner or late night). Selecting a suggestion fills the existing chat draft; it uses the same authenticated search and SafePlate checks when sent. No weather service, automatic cart mutation or automatic order placement is involved. Availability depends on the catalog and saved profile. The clock is periodically refreshed while the welcome screen is mounted.
+
+Test: `node --test frontend/tests/timeSuggestions.test.mjs`.
+<!-- TIME_SUGGESTIONS_END -->

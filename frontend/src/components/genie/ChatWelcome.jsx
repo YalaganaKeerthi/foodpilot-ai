@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import { getTimeSuggestion } from '../../utils/timeSuggestions'
 import {
   Sparkles,
   Wallet,
@@ -39,6 +41,18 @@ const starterPrompts = [
 ]
 
 function ChatWelcome({ onSelectPrompt }) {
+  const [timeSuggestion, setTimeSuggestion] = useState(() => getTimeSuggestion())
+
+  useEffect(() => {
+    const refresh = () => setTimeSuggestion(getTimeSuggestion())
+    const timer = setInterval(refresh, 60000)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [])
+
   return (
     <div className="
       flex flex-col items-center
@@ -77,6 +91,22 @@ function ChatWelcome({ onSelectPrompt }) {
         grid grid-cols-1 sm:grid-cols-2
         gap-3 w-full max-w-2xl mt-8
       ">
+
+        <button
+          type="button"
+          onClick={() => onSelectPrompt?.(timeSuggestion.prompt)}
+          className="sm:col-span-2 flex items-center gap-3 p-4 rounded-2xl border border-app-border bg-brand-100/60 text-left hover:border-emerald-400 transition-colors cursor-pointer focus-visible:outline-2 focus-visible:outline-brand-700"
+        >
+          <div className="w-11 h-11 rounded-xl shrink-0 bg-brand-100 text-brand-700 flex items-center justify-center">
+            <Clock size={22} />
+          </div>
+          <div className="flex-1 min-w-0">
+            <span className="text-[11px] font-semibold text-brand-700">India time</span>
+            <h3 className="text-sm font-heading font-bold mt-0.5">{timeSuggestion.title}</h3>
+            <p className="text-xs text-app-muted mt-1">{timeSuggestion.description}</p>
+          </div>
+          <ArrowUpRight size={18} className="shrink-0 text-brand-700" />
+        </button>
 
         {starterPrompts.map((item) => {
           const Icon = item.icon

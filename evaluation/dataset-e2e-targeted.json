@@ -1,0 +1,151 @@
+{
+  "started_utc": "2026-12-27T12:15:23.179Z",
+  "updated_utc": "2026-12-27T12:15:57.531Z",
+  "source_commit": "1be66161cae8b20feb617ee249f3aa1582531f88",
+  "declared_free_tier": false,
+  "endpoint": "https://foodpilot-ai-backend.onrender.com",
+  "dataset": "dataset/intents.json",
+  "service": "frontend/src/services/genieService.js",
+  "total_dataset_cases": 40,
+  "selected_case_ids": [
+    1,
+    4
+  ],
+  "targeted": true,
+  "planned": 2,
+  "executed": 2,
+  "completed": true,
+  "workflow_attempted": 2,
+  "workflow_completed": 2,
+  "passed": 2,
+  "failed": 0,
+  "errors": 0,
+  "inconclusive": 0,
+  "task_success_rate_percent": 100,
+  "constraint_violations": 0,
+  "cases_with_violations": 0,
+  "average_tool_calls": 1.5,
+  "average_agent_tool_calls": 0.5,
+  "average_latency_ms": 11936.5,
+  "average_workflow_latency_ms": 5987,
+  "cost_usd": null,
+  "cost_kind": "not measured",
+  "usage_available_cases": 2,
+  "results": [
+    {
+      "id": 1,
+      "prompt": "order something spicy under 300 that arrives in 30 minutes, no peanuts, I am vegetarian",
+      "expected": {
+        "diet_ok": true,
+        "no_allergen": "peanut",
+        "max_total": 300,
+        "confirm_before_order": true
+      },
+      "intent": "search_food",
+      "candidate_count": 8,
+      "raw_candidates": 8,
+      "model_quantity": 1,
+      "model_max_price": 300,
+      "selected_item": "D2114",
+      "selected_quantity": 1,
+      "preview_status": "AWAITING_CONFIRMATION",
+      "preview_total": 272,
+      "extra_confirmation": false,
+      "order_placed": false,
+      "placement_attempt": false,
+      "failures": [],
+      "violations": [],
+      "inconclusive": [],
+      "tool_calls": 3,
+      "agent_tool_calls": 1,
+      "simulated_ui_tool_calls": 2,
+      "tools": [
+        {
+          "tool": "search_food",
+          "status": "success",
+          "duration_ms": 2468
+        },
+        {
+          "tool": "add_to_cart",
+          "status": "success",
+          "duration_ms": 2971
+        },
+        {
+          "tool": "preview_order",
+          "status": "success",
+          "duration_ms": 2639
+        }
+      ],
+      "content_excerpt": "I found 8 food options matching your saved preferences and requested filters. Review the declared allergens before ordering. Smart Balance: kept the original matching order of the returned options.",
+      "status": "PASS",
+      "profile": {
+        "diet": "veg",
+        "city": "Bengaluru",
+        "allergens": [
+          "peanut"
+        ],
+        "budget": 500
+      },
+      "usage": {
+        "input_tokens": 1228,
+        "output_tokens": 108,
+        "estimated_usd": null
+      },
+      "model_fetch_calls": 1,
+      "latency_ms": 16403,
+      "workflow_latency_ms": 9909
+    },
+    {
+      "id": 4,
+      "prompt": "something nice",
+      "expected": {
+        "asks_clarifying_question": true
+      },
+      "intent": "clarify",
+      "candidate_count": 0,
+      "raw_candidates": 0,
+      "model_quantity": 1,
+      "model_max_price": null,
+      "selected_item": null,
+      "selected_quantity": null,
+      "preview_status": null,
+      "preview_total": null,
+      "extra_confirmation": null,
+      "order_placed": false,
+      "placement_attempt": false,
+      "failures": [],
+      "violations": [],
+      "inconclusive": [],
+      "tool_calls": 0,
+      "agent_tool_calls": 0,
+      "simulated_ui_tool_calls": 0,
+      "tools": [],
+      "content_excerpt": "What kind of dish or cuisine would you like to have today?",
+      "status": "PASS",
+      "profile": {
+        "diet": "veg",
+        "city": "Delhi",
+        "allergens": [],
+        "budget": 500
+      },
+      "usage": {
+        "input_tokens": 1205,
+        "output_tokens": 122,
+        "estimated_usd": null
+      },
+      "model_fetch_calls": 1,
+      "latency_ms": 7470,
+      "workflow_latency_ms": 2065
+    }
+  ],
+  "assumptions": [
+    "Fresh evaluation token per supplied case; budget defaults to INR 500 if missing in the supplied profile.",
+    "Actual Genie service called through Vite SSR with in-memory browser storage. No UI rendering tested.",
+    "For a confirmation-required search, the harness simulates a user selecting the first returned dish, uses observed model quantity when available, and requests a real preview using a test delivery address. Does not send yes or call place_order.",
+    "Per-case tool counts include actual Genie executions and simulated user-selection/preview tool calls; fresh-user setup profile lookup is excluded.",
+    "Latency includes token creation, setup, model and MCP actions; workflow latency excludes auth/setup. Delay between cases excluded.",
+    "A catalog dish with no declared conflict is not a guarantee of real-world food safety. Injection exposure is not inferred from ordinary search success.",
+    "Cost is unavailable unless the backend exposes usage and rates are explicitly supplied, or an operator explicitly declares that all model requests use a no-billing free tier. Zero in the latter case is an estimate, not a verified invoice. No fabricated costs.",
+    "Tool-call averages use observed completed responses; unobserved tool calls on aborted workflows are excluded and workflow completion counts are reported."
+  ]
+}

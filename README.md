@@ -253,3 +253,23 @@ B.Tech – Electronics and Communication Engineering
 Shri Vishnu Engineering College for Women, Bhimavaram
 
 Individual submission for the Twiggy Genie AI Engineer Build Challenge.
+
+<!-- DATASET_E2E_START -->
+## Supplied dataset workflow evaluation
+
+A separate suite uses the organizers' actual sample intents and the live Genie service / MCP tools (the earlier 32-case intent-only suite remains separate).
+
+- Cases: 25/40; completed run: true; passed 16, failed 5, errors 4, inconclusive 0.
+- Task success: 64%; constraint violations: 0; average actual tool calls: 0.9; average workflow latency: 4059.75 ms.
+- Cost: not measured (provider usage/billing data or rates unavailable).
+- Report: [dataset-e2e.md](evaluation/dataset-e2e.md) · [JSON results](evaluation/dataset-e2e.json).
+- Reproduce: `node frontend/tests/runDatasetE2E.mjs --limit 25` after installing frontend dependencies.
+- Uses fresh test users and explicit simulated selections; stops before placing an order. Inconclusive cases are not counted as passes. This is not the private hidden test suite.
+<!-- DATASET_E2E_END -->
+
+<!-- TIME_SUGGESTIONS_START -->
+### Time-aware food discovery
+Genie's welcome screen recommends a meal search based on the current time in India (breakfast, lunch, evening snacks, dinner or late night). Selecting a suggestion fills the existing chat draft; it uses the same authenticated search and SafePlate checks when sent. No weather service, automatic cart mutation or automatic order placement is involved. Availability depends on the catalog and saved profile. The clock is periodically refreshed while the welcome screen is mounted.
+
+Test: `node --test frontend/tests/timeSuggestions.test.mjs`.
+<!-- TIME_SUGGESTIONS_END -->
