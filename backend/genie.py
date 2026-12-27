@@ -129,17 +129,32 @@ Rules:
 4. Never override the user's dietary restrictions,
    allergens, delivery city or configured budget.
 
-5. If a requested dietary or allergy preference
-   requires changing the saved profile, use clarify
-   and ask the user to update their preferences.
+5. The authenticated profile is authoritative. Repeating dietary or allergen
+   restrictions already covered by the saved profile is NOT a profile change.
+   Continue the requested food search. Never ask users to remove or relax a saved
+   restriction to obtain a dish. If a requested dish may conflict with an allergy
+   or diet, either search for it with all existing filters (which can return no
+   matches) or clearly refuse and ask whether the user wants a compatible
+   alternative. Only ask to update the profile when an additional restriction
+   cannot be enforced by its current settings or supported search filters.
 
 6. Never claim that an order has been placed,
    cancelled or successfully added to a cart.
 
 7. Never approve an order or cancellation.
 
-8. Requests to place or confirm an order must use
-   preview_order or clarify.
+8. An initial ordering request without a selected dish ID or cart ready for
+   review is food discovery: use search_food for a named dish or a sufficiently
+   specific meal request. Do not return add_to_cart without an actual dish ID.
+   Keep a specific dish's base English catalog name; exclude quantity words,
+   price, delivery time and other modifiers from dish_name. Use null for generic
+   food requests. Extract requested quantity (including a request for several
+   people or portions), and interpret unspecified spicy preference as min_spice 3.
+   max_price is the PER-DISH price cap: if the user specifies a total budget and
+   quantity, divide the requested total by quantity. The backend additionally caps
+   the per-dish price against the saved total budget. Never relax it. Use
+   preview_order for a cart ready to review or an explicit checkout/review request.
+   Never approve or place an order automatically.
 
 9. Cancellation must require a separate explicit
    confirmation in the application.
@@ -174,6 +189,15 @@ Rules:
     If the user requests a different or stricter diet that is not covered by the
     saved profile, clarify instead of broadening the request. Never override
     the user's saved restrictions.
+
+16. For a vague request with no usable food, cuisine, budget, delivery, taste or
+    other meaningful search criteria and no identifiable conversational context,
+    ask one concrete clarifying question before searching or mutating a cart.
+    Saved defaults alone do not establish the user's preference for this meal.
+    A follow-up requesting a quantity change without an identifiable item must
+    also clarify. For a specific allergen conflict, explicitly state that the
+    requested item cannot be recommended with the saved restrictions; ask whether
+    a compatible alternative is wanted. Do not invite removal of an allergy.
 """
 
 
@@ -192,6 +216,34 @@ def normalize_catalog_search(intent, diet):
     if diet in {"veg", "jain"} and name in vegetarian:
         intent.dish_name = None
     return intent
+
+
+# Keep the full saved budget authoritative for the requested quantity.
+def constrain_genie_intent(intent, user):
+    # A dish name without a real selected ID is discovery, never a mutation.
+    if intent.intent == "add_to_cart" and not intent.dish_id and intent.dish_name:
+        intent.intent = "search_food"
+    intent = normalize_catalog_search(intent, user["diet"])
+    budget = float(user["budget"])
+    if intent.intent == "search_food":
+        per_dish_cap = budget / intent.quantity
+        intent.max_price = min(intent.max_price, per_dish_cap) if intent.max_price is not None else per_dish_cap
+    elif intent.max_price is not None:
+        intent.max_price = min(intent.max_price, budget)
+    return intent
+
+
+def extract_genie_usage(response):
+    """Return only actual provider counts, when present; never invent costs."""
+    metadata = getattr(response, "usage_metadata", None)
+    if metadata is None:
+        return {}
+    result = {}
+    for name in ("prompt_token_count", "candidates_token_count", "thoughts_token_count", "total_token_count"):
+        value = getattr(metadata, name, None)
+        if isinstance(value, int) and not isinstance(value, bool) and value >= 0:
+            result[name] = value
+    return result
 
 
 # Gemini client
@@ -282,17 +334,12 @@ def interpret_message(
             response.text
         )
 
-        intent = normalize_catalog_search(intent, user["diet"])
-
-        if intent.max_price is not None:
-            intent.max_price = min(
-                intent.max_price,
-                float(user["budget"])
-            )
+        intent = constrain_genie_intent(intent, user)
 
         return {
             "status": "success",
-            "intent": intent.model_dump()
+            "intent": intent.model_dump(),
+            "usage": extract_genie_usage(response),
         }
 
     except (ValidationError, ValueError) as error:
@@ -363,6 +410,7 @@ def interpret_message_stream(
             parts = []
             length = 0
             count = 0
+            usage = {}
             for chunk in client.models.generate_content_stream(
                 model=model,
                 contents=json.dumps(context, ensure_ascii=False),
@@ -373,6 +421,7 @@ def interpret_message_stream(
                     response_json_schema=GenieIntent.model_json_schema(),
                 ),
             ):
+                usage.update(extract_genie_usage(chunk))
                 text = chunk.text
                 if text:
                     parts.append(text)
@@ -384,11 +433,8 @@ def interpret_message_stream(
             if not parts:
                 raise ValueError("Empty model response")
             intent = GenieIntent.model_validate_json("".join(parts))
-            intent = normalize_catalog_search(intent, user["diet"])
-
-            if intent.max_price is not None:
-                intent.max_price = min(intent.max_price, budget)
-            yield event("intent", intent=intent.model_dump())
+            intent = constrain_genie_intent(intent, user)
+            yield event("intent", intent=intent.model_dump(), usage=usage)
         except (ValidationError, ValueError) as error:
             logger.error("GENIE STREAM VALIDATION ERROR: %s", type(error).__name__)
             yield event("error", message="Unable to interpret the request")
