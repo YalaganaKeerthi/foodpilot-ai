@@ -31,24 +31,26 @@ flowchart LR
 
 ## 2. Intent-to-tool sequence
 
+
 ```mermaid
 sequenceDiagram
-  actor User
-  participant Web as Genie frontend
-  participant Api as FastAPI interpreter
-  participant AI as Gemini
-  participant MCP as MCP server
-  participant DB as PostgreSQL
-  User->>Web: Natural language food request
-  Web->>Api: POST /api/genie/interpret (JWT)
-  Api->>AI: Message + saved profile; structured schema
-  AI-->>Api: Validated candidate intent
-  Api-->>Web: Validated intent, price capped by budget
-  Web->>MCP: Permitted tool + structured arguments (JWT)
-  MCP->>DB: Authenticated lookup or allowed operation
-  DB-->>MCP: Actual result
-  MCP-->>Web: Tool result
-  Web-->>User: Readable trace, eligible dishes, recommendation ranking
+    actor User
+    participant Web as Genie frontend
+    participant Api as FastAPI interpreter
+    participant AI as Gemini
+    participant MCP as MCP server
+    participant DB as PostgreSQL
+
+    User->>Web: Natural language food request
+    Web->>Api: POST /api/genie/interpret (JWT)
+    Api->>AI: Message and saved profile with structured schema
+    AI-->>Api: Candidate intent
+    Api-->>Web: Validated intent with budget cap
+    Web->>MCP: Permitted tool and structured arguments (JWT)
+    MCP->>DB: Authenticated lookup or allowed operation
+    DB-->>MCP: Actual result
+    MCP-->>Web: Tool result
+    Web-->>User: Readable trace and eligible food recommendations
 ```
 
 The frontend uses an explicit mapping from interpreted intents to permitted MCP tool calls. A model output alone cannot place an order. The backend validates data independently and handles authorization on every authenticated operation. The ranking mode only changes presentation order after safe search results are returned; missing metrics stay after known metrics in their original relative order.
