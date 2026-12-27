@@ -1,6 +1,7 @@
 
 import { getCurrentUser } from './authService'
 import api, { API_BASE_URL } from './api'
+import { isMoreFoodRequest, moreSearchArgs, selectFoodPage } from '../utils/foodContinuation'
 import { resolveGenieLanguage, genieText, localizedModelReply } from '../utils/genieLanguage'
 import { getRecommendationPreferences, rankRecommendations, recommendationExplanation } from '../utils/recommendationPreferences'
 import {
@@ -281,7 +282,23 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   const recommendationPreferences = getRecommendationPreferences()
   const language = resolveGenieLanguage(message)
   const tr = (key, values) => genieText(language, key, values)
-  const intent = await interpretMessage(message, { ...conversation, responseLanguage: language }, onProgress)
+  const wantsMore = isMoreFoodRequest(message)
+  const priorPage = wantsMore ? conversation.foodContinuation : null
+  if (wantsMore && (!priorPage || priorPage.exhausted)) {
+    return {
+      content: tr(priorPage ? 'moreNoNew' : 'moreStart'),
+      language,
+      dishes: [],
+      executions: [],
+      foodContinuation: priorPage || null,
+      intent: 'search_food',
+    }
+  }
+  // A generic "more" is a read-only continuation of the validated search,
+  // not a fresh model guess about the user's filters.
+  const intent = priorPage
+    ? { ...priorPage.args, intent: 'search_food' }
+    : await interpretMessage(message, { ...conversation, responseLanguage: language }, onProgress)
   onProgress('Validated request · selecting the appropriate MCP tool')
 
   const executions = []
@@ -289,6 +306,7 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   const response = {
     content: '',
     language,
+    foodContinuation: priorPage || null,
     dishes: [],
     executions,
     budget: null,
@@ -420,9 +438,13 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   // Execute the selected MCP tool.
 
   onProgress(`Running MCP tool: ${toolCall.name}`)
+  if (priorPage && toolCall.name !== 'search_food') {
+    return { ...response, content: tr('moreStart'), foodContinuation: null }
+  }
+  const executionArgs = priorPage ? moreSearchArgs(priorPage) : toolCall.arguments
   const execution = await executeGenieTool(
     toolCall.name,
-    toolCall.arguments
+    executionArgs
   )
 
   executions.push(execution)
@@ -445,7 +467,13 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
       const dishes = normalizeSearchDishes(result)
         .filter(dish => dish.safety.allowed)
 
-      response.dishes = rankRecommendations(dishes, recommendationPreferences.recommendationMode).slice(0, 12)
+      const page = selectFoodPage(
+        rankRecommendations(dishes, recommendationPreferences.recommendationMode),
+        executionArgs,
+        priorPage
+      )
+      response.dishes = page.dishes
+      response.foodContinuation = page.continuation
 
       response.budget =
         intent.max_price ?? result.budget
@@ -453,6 +481,12 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
       response.content = response.dishes.length
         ? tr('results', { count: response.dishes.length })
         : tr('noDishes')
+
+      if (priorPage) {
+        response.content = response.dishes.length
+          ? tr('moreResults', { count: response.dishes.length })
+          : tr('moreNoNew')
+      }
 
       if (response.dishes.length && recommendationPreferences.showRecommendationReasons) {
         response.content += '\n\n' + recommendationExplanation(response.dishes, recommendationPreferences.recommendationMode, language)

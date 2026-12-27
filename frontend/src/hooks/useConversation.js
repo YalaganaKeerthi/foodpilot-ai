@@ -11,6 +11,7 @@ import {
   executeGenieTool,
 } from '../services/genieService'
 import { useAuth } from './useAuth'
+import { getFoodContinuation } from '../utils/foodContinuation'
 import { resolveGenieLanguage, resolveActionLanguage, genieText, localizeActionMessage } from '../utils/genieLanguage'
 
 function createMessage(role, content, extra = {}) {
@@ -50,7 +51,11 @@ function getConversationContext(messages) {
     .filter(item => (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
     .slice(-6)
     .map(item => ({ role: item.role, content: item.content.slice(0, 500) }))
-  return { history, latestOrderId: getLatestOrderId(messages) }
+  return {
+    history,
+    latestOrderId: getLatestOrderId(messages),
+    foodContinuation: getFoodContinuation(messages),
+  }
 }
 
 function getActivePreview(messages) {
@@ -213,6 +218,7 @@ function useConversation() {
           response.content,
           {
             language: response.language || language,
+            foodContinuation: response.foodContinuation,
             dishes: response.dishes,
             executions: response.executions,
             budget: response.budget,
