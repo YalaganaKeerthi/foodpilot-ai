@@ -114,3 +114,60 @@
     scroll-behavior: auto;
   }
 }
+
+/* Phase 15.3A - persistent appearance and accessibility preferences. */
+:root {
+  color: var(--color-app-text);
+  background-color: var(--color-app-background);
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --color-app-background: #0b1220;
+  --color-app-surface: #152033;
+  --color-app-text: #f1f5f9;
+  --color-app-muted: #a6b5c9;
+  --color-app-border: #34435a;
+  --shadow-soft: 0 4px 20px #0002;
+  --shadow-card: 0 8px 30px #0003;
+  --shadow-elevated: 0 16px 40px #0005;
+}
+
+:root[data-theme="dark"] :is(.bg-white, .bg-white\/80, .bg-white\/90) { background-color: var(--color-app-surface); }
+:root[data-theme="dark"] :is(.bg-slate-50, .bg-gray-50, .bg-slate-100, .bg-gray-100) { background-color: #1c2b40; }
+:root[data-theme="dark"] :is(.bg-slate-200, .bg-gray-200) { background-color: #334155; }
+:root[data-theme="dark"] :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-gray-50, .hover\:bg-gray-100):hover { background-color: #26384e; }
+:root[data-theme="dark"] :is(.text-slate-900, .text-slate-800, .text-slate-700, .text-gray-900, .text-gray-800, .text-gray-700, .text-black) { color: #e2e8f0; }
+:root[data-theme="dark"] :is(.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500) { color: #a6b5c9; }
+:root[data-theme="dark"] :is(.border-slate-100, .border-slate-200, .border-slate-300, .border-gray-100, .border-gray-200, .border-gray-300) { border-color: var(--color-app-border); }
+:root[data-theme="dark"] :is(.bg-brand-50, .bg-brand-100, .bg-emerald-50, .bg-emerald-100) { background-color: #123b35; }
+:root[data-theme="dark"] :is(.hover\:bg-emerald-100, .hover\:bg-emerald-200):hover { background-color: #205346; }
+:root[data-theme="dark"] :is(.text-brand-700, .text-brand-800, .text-brand-900, .text-emerald-600, .text-emerald-700, .text-emerald-800, .text-emerald-900) { color: #6ee7b7; }
+:root[data-theme="dark"] :is(.bg-red-50, .bg-red-100, .bg-rose-50) { background-color: #3e2028; }
+:root[data-theme="dark"] :is(.hover\:bg-red-50, .hover\:bg-red-100):hover { background-color: #51242c; }
+:root[data-theme="dark"] :is(.text-red-600, .text-red-700, .text-red-800) { color: #fca5a5; }
+:root[data-theme="dark"] :is(.bg-amber-50, .bg-amber-100, .bg-yellow-50, .bg-yellow-100, .bg-orange-50, .bg-orange-100) { background-color: #392e1c; }
+:root[data-theme="dark"] :is(.text-amber-600, .text-amber-700, .text-amber-800, .text-yellow-700, .text-orange-600, .text-orange-700) { color: #fcd34d; }
+:root[data-theme="dark"] :is(.bg-blue-50, .bg-blue-100, .bg-indigo-50, .bg-indigo-100) { background-color: #1b3051; }
+:root[data-theme="dark"] :is(.text-blue-600, .text-blue-700, .text-blue-800, .text-indigo-600, .text-indigo-700) { color: #93c5fd; }
+:root[data-theme="dark"] :is(.bg-violet-50, .bg-purple-50, .bg-purple-100) { background-color: #33254b; }
+:root[data-theme="dark"] :is(.text-violet-700, .text-purple-700, .text-purple-800) { color: #d8b4fe; }
+:root[data-theme="dark"] :is(input, select, textarea) { color: var(--color-app-text); }
+:root[data-theme="dark"] ::-webkit-scrollbar-track { background: var(--color-app-background); }
+:root[data-theme="dark"] ::-webkit-scrollbar-thumb { background: #475569; }
+:root[data-font-size="small"] { font-size: 14px; }
+:root[data-font-size="medium"] { font-size: 16px; }
+:root[data-font-size="large"] { font-size: 18px; }
+:root[data-high-contrast="true"] { --color-app-muted: #334155; --color-app-border: #64748b; }
+:root[data-theme="dark"][data-high-contrast="true"] { --color-app-muted: #e2e8f0; --color-app-border: #94a3b8; }
+:root[data-reduce-motion="true"] { scroll-behavior: auto !important; }
+:root[data-reduce-motion="true"] *, :root[data-reduce-motion="true"] *::before, :root[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+:root[data-theme="dark"] .bg-slate-50\/50 {
+  background-color: var(--color-app-background);
+}

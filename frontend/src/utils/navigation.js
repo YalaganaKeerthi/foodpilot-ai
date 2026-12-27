@@ -7,6 +7,7 @@ import {
   Package,
   Terminal,
   Settings,
+  UserRound,
 } from 'lucide-react'
 
 export const navigationGroups = [
@@ -59,8 +60,13 @@ export const navigationGroups = [
         icon: Terminal,
       },
       {
-        label: 'Preferences',
+        label: 'My Profile',
         path: '/preferences',
+        icon: UserRound,
+      },
+      {
+        label: 'Settings',
+        path: '/settings',
         icon: Settings,
       },
     ],

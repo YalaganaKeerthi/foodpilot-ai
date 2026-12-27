@@ -10,7 +10,9 @@ import {
   useNavigate,
 } from 'react-router-dom'
 
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Sparkles } from 'lucide-react'
+import { useSettings } from '../hooks/useSettings'
+import { RECOMMENDATION_MODES } from '../utils/recommendationPreferences'
 
 import ChatHeader from '../components/genie/ChatHeader'
 import ChatSafetyBanner from '../components/genie/ChatSafetyBanner'
@@ -29,6 +31,7 @@ import useConversation from '../hooks/useConversation'
 
 
 function ChatWorkspace({ initialPrompt }) {
+  const { settings, updateSettings, t } = useSettings()
   const navigate = useNavigate()
 
   const [draft, setDraft] = useState(
@@ -111,6 +114,16 @@ function ChatWorkspace({ initialPrompt }) {
       {/* SafePlate Banner */}
 
       <ChatSafetyBanner />
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-app-border bg-app-surface px-4 py-2 text-app-text">
+        <label htmlFor="genie-priority" className="text-xs font-semibold flex items-center gap-2">
+          <Sparkles size={16} className="text-brand-700" /> {t('Recommendation mode')}
+        </label>
+        <select id="genie-priority" disabled={isLoading} value={settings.recommendationMode}
+          onChange={event => updateSettings({ recommendationMode: event.target.value })}
+          className="rounded-lg bg-app-background border border-app-border px-2 py-1.5 text-xs font-semibold max-w-full">
+          {RECOMMENDATION_MODES.map(option => <option key={option.value} value={option.value}>{t(option.label)}</option>)}
+        </select>
+      </div>
 
 
       {/* Scrollable Conversation Area */}

@@ -1,6 +1,7 @@
 
 import { getCurrentUser } from './authService'
 import api from './api'
+import { getRecommendationPreferences, rankRecommendations, recommendationExplanation } from '../utils/recommendationPreferences'
 import {
   notifyCartChanged,
 } from '../utils/cartEvents'
@@ -226,6 +227,7 @@ export function normalizeSearchDishes(result) {
 // Generate live Genie responses
 
 export async function generateGenieResponse(message) {
+  const recommendationPreferences = getRecommendationPreferences()
   const intent = await interpretMessage(message)
 
   const executions = []
@@ -386,7 +388,7 @@ export async function generateGenieResponse(message) {
       const dishes = normalizeSearchDishes(result)
         .filter(dish => dish.safety.allowed)
 
-      response.dishes = dishes.slice(0, 12)
+      response.dishes = rankRecommendations(dishes, recommendationPreferences.recommendationMode).slice(0, 12)
 
       response.budget =
         intent.max_price ?? result.budget
@@ -394,6 +396,10 @@ export async function generateGenieResponse(message) {
       response.content = response.dishes.length
         ? `I found ${response.dishes.length} food options matching your saved preferences and requested filters. Review the declared allergens before ordering.`
         : 'No matching dishes were found in the returned search results. Try adjusting your search.'
+
+      if (response.dishes.length && recommendationPreferences.showRecommendationReasons) {
+        response.content += '\n\n' + recommendationExplanation(response.dishes, recommendationPreferences.recommendationMode)
+      }
 
       break
     }

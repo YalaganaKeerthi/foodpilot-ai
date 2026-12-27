@@ -24,6 +24,7 @@ import PublicRoute from './routes/PublicRoute'
 
 import { useAuth } from './hooks/useAuth'
 import { useCart } from './hooks/useCart'
+import { useSettings } from './hooks/useSettings'
 
 import { navigationGroups } from './utils/navigation'
 
@@ -56,6 +57,10 @@ const OrdersPage = lazy(
 
 const PreferencesPage = lazy(
   () => import('./pages/PreferencesPage')
+)
+
+const SettingsPage = lazy(
+  () => import('./pages/SettingsPage')
 )
 
 const MCPDashboardPage = lazy(
@@ -119,6 +124,7 @@ function AuthenticatedLayout() {
 
   const { user } = useAuth()
   const { cartCount } = useCart()
+  const { t } = useSettings()
 
   const activePath =
     location.pathname
@@ -145,7 +151,7 @@ function AuthenticatedLayout() {
 
       header={
         <Header
-          pageTitle={pageTitle}
+          pageTitle={t(pageTitle)}
           city={user?.city || ''}
           userName={user?.name || 'User'}
           cartCount={cartCount}
@@ -258,6 +264,11 @@ function App() {
             <Route
               path="/preferences"
               element={<PreferencesPage />}
+            />
+
+            <Route
+              path="/settings"
+              element={<SettingsPage />}
             />
 
             <Route

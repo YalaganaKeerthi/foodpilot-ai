@@ -1,3 +1,4 @@
+import { useSettings } from '../../hooks/useSettings'
 import { useState } from 'react'
 import { Menu, X, ChevronRight } from 'lucide-react'
 
@@ -32,6 +33,7 @@ function MobileNav({
   cartCount = 0,
 }) {
   const [showMore, setShowMore] = useState(false)
+  const { t } = useSettings()
 
   const isMoreActive = secondaryItems.some(
     (item) => item.path === activePath
@@ -82,13 +84,9 @@ function MobileNav({
               <div>
                 <h3 className="
                   font-heading text-lg font-bold
-                ">
-                  More Options
-                </h3>
+                ">{t('More Options')}</h3>
 
-                <p className="text-xs text-app-muted">
-                  Explore your FoodPilot workspace
-                </p>
+                <p className="text-xs text-app-muted">{t('Explore your FoodPilot workspace')}</p>
               </div>
 
               <button
@@ -137,7 +135,7 @@ function MobileNav({
                     <Icon size={22} />
 
                     <span className="flex-1">
-                      {item.label}
+                      {t(item.label)}
                     </span>
 
                     <ChevronRight size={16} />
@@ -215,7 +213,7 @@ function MobileNav({
               <span className="
                 text-[11px] font-medium
               ">
-                {item.shortLabel}
+                {t(item.shortLabel)}
               </span>
 
             </button>
@@ -255,9 +253,7 @@ function MobileNav({
 
           <span className="
             text-[11px] font-medium
-          ">
-            More
-          </span>
+          ">{t('More')}</span>
 
         </button>
 

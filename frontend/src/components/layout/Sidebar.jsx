@@ -1,3 +1,4 @@
+import { useSettings } from '../../hooks/useSettings'
 import { ChevronRight, ShieldCheck } from 'lucide-react'
 
 import Logo from '../common/Logo'
@@ -7,6 +8,7 @@ function Sidebar({
   activePath = '/',
   onNavigate,
 }) {
+  const { t } = useSettings()
   return (
     <div className="min-h-full flex flex-col bg-white">
 
@@ -27,13 +29,13 @@ function Sidebar({
 
         {navigationGroups.map((group) => (
 
-          <div key={group.title}>
+          <div key={t(group.title)}>
 
             <p className="
               px-3 mb-3 text-xs font-semibold
               uppercase tracking-wider text-app-muted
             ">
-              {group.title}
+              {t(group.title)}
             </p>
 
             <div className="space-y-1">
@@ -70,7 +72,7 @@ function Sidebar({
                     />
 
                     <span className="flex-1">
-                      {item.label}
+                      {t(item.label)}
                     </span>
 
                     {isActive && (

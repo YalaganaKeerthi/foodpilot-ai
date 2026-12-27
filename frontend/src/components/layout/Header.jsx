@@ -1,3 +1,4 @@
+import { useSettings } from '../../hooks/useSettings'
 
 import { useState } from 'react'
 
@@ -24,6 +25,7 @@ function Header({
   const [openMenu, setOpenMenu] = useState(null)
 
   const { logout } = useAuth()
+  const { t } = useSettings()
 
   const initials = userName
     .split(' ')
@@ -71,9 +73,7 @@ function Header({
         <p className="
           hidden sm:block text-xs
           text-app-muted mt-1
-        ">
-          Your intelligent food companion
-        </p>
+        ">{t('Your intelligent food companion')}</p>
 
       </div>
 
@@ -101,9 +101,7 @@ function Header({
 
           <div className="text-left">
 
-            <p className="text-xs text-app-muted">
-              Deliver to
-            </p>
+            <p className="text-xs text-app-muted">{t('Deliver to')}</p>
 
             <p className="text-sm font-semibold">
               {city}
@@ -151,9 +149,7 @@ function Header({
               rounded-2xl shadow-xl p-4
             ">
 
-              <h3 className="font-heading font-bold">
-                Notifications
-              </h3>
+              <h3 className="font-heading font-bold">{t('Notifications')}</h3>
 
               <div className="
                 py-8 text-center text-app-muted
@@ -164,14 +160,9 @@ function Header({
                   className="mx-auto mb-3"
                 />
 
-                <p className="text-sm font-medium">
-                  No new notifications
-                </p>
+                <p className="text-sm font-medium">{t('No new notifications')}</p>
 
-                <p className="text-xs mt-2">
-                  Order and account updates will
-                  appear here.
-                </p>
+                <p className="text-xs mt-2">{t('Order and account updates will appear here.')}</p>
 
               </div>
 
@@ -245,9 +236,7 @@ function Header({
                 {userName}
               </p>
 
-              <p className="text-xs text-app-muted">
-                FoodPilot User
-              </p>
+              <p className="text-xs text-app-muted">{t('FoodPilot User')}</p>
 
             </div>
 
@@ -275,9 +264,7 @@ function Header({
                   {userName}
                 </p>
 
-                <p className="text-xs text-app-muted">
-                  FoodPilot AI Account
-                </p>
+                <p className="text-xs text-app-muted">{t('FoodPilot AI Account')}</p>
 
               </div>
 
@@ -301,7 +288,7 @@ function Header({
                 {
                   label: 'Settings',
                   icon: Settings,
-                  path: '/preferences',
+                  path: '/settings',
                 },
               ].map((item) => {
 
@@ -309,7 +296,7 @@ function Header({
 
                 return (
                   <button
-                    key={item.label}
+                    key={t(item.label)}
                     type="button"
                     onClick={() => navigateTo(item.path)}
                     className="
@@ -320,7 +307,7 @@ function Header({
                     "
                   >
                     <Icon size={18} />
-                    {item.label}
+                    {t(item.label)}
                   </button>
                 )
               })}
@@ -345,11 +332,7 @@ function Header({
                 "
               >
 
-                <LogOut size={18} />
-
-                Logout
-
-              </button>
+                <LogOut size={18} />{t('Logout')}</button>
 
             </div>
 
