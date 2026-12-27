@@ -44,6 +44,7 @@ function ChatWorkspace({ initialPrompt }) {
     messages,
     isLoading,
     error,
+    progress,
     sendMessage,
     addDishToCart,
     confirmOrder,
@@ -232,7 +233,10 @@ function ChatWorkspace({ initialPrompt }) {
             {/* AI Processing Indicator */}
 
             {isLoading && (
-              <TypingIndicator />
+              <div>
+                <TypingIndicator />
+                {progress && <p role="status" className="text-xs text-app-muted mt-2">{progress}</p>}
+              </div>
             )}
 
 

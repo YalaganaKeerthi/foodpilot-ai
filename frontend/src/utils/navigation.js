@@ -5,7 +5,6 @@ import {
   ShieldCheck,
   ShoppingCart,
   Package,
-  Terminal,
   Settings,
   UserRound,
 } from 'lucide-react'
@@ -54,11 +53,6 @@ export const navigationGroups = [
   {
     title: 'System',
     items: [
-      {
-        label: 'MCP Console',
-        path: '/mcp',
-        icon: Terminal,
-      },
       {
         label: 'My Profile',
         path: '/preferences',

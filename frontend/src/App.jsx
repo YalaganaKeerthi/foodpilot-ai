@@ -136,7 +136,7 @@ function AuthenticatedLayout() {
   )
 
   const pageTitle =
-    activePage?.label || 'Page Not Found'
+    activePage?.label || (activePath === '/mcp' ? 'MCP Console' : 'Page Not Found')
 
 
   return (

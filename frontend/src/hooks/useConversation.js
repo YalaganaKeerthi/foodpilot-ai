@@ -42,6 +42,32 @@ function getLatestOrderId(messages) {
 
   return null
 }
+// Send only bounded recent text, plus the last actual order ID. Never send
+// tokens, actionable preview IDs, complete execution logs or model instructions.
+function getConversationContext(messages) {
+  const history = messages
+    .filter(item => (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string' && item.content.trim())
+    .slice(-6)
+    .map(item => ({ role: item.role, content: item.content.slice(0, 500) }))
+  return { history, latestOrderId: getLatestOrderId(messages) }
+}
+
+function getActivePreview(messages) {
+  const last = messages[messages.length - 1]
+  const preview = last?.role === 'assistant' ? last.preview : null
+  return preview?.status === 'AWAITING_CONFIRMATION' &&
+    preview?.order_placed === false &&
+    typeof preview.confirmation_id === 'string' &&
+    preview.confirmation_id ? preview : null
+}
+
+function confirmationChoice(message) {
+  const normalized = message.toLowerCase().trim().replace(/[.!?]+$/, '')
+  if (/^(yes|yes,? confirm|yes,? confirm (my|the) order|yes,? place (my|the) order|confirm (my|the) order|place my order)$/.test(normalized)) return 'yes'
+  if (/^(no|no,? thanks|do not place (my|the) order|don't place (my|the) order)$/.test(normalized)) return 'no'
+  return null
+}
+
 function useConversation() {
   const { user } = useAuth()
 
@@ -63,6 +89,7 @@ function useConversation() {
   })
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState('')
+  const [progress, setProgress] = useState('')
 
   const requestVersion = useRef(0)
   const pendingRequest = useRef(false)
@@ -116,6 +143,7 @@ function useConversation() {
     pendingRequest.current = true
 
     setError('')
+    setProgress('Interpreting your request')
     setIsLoading(true)
 
     setMessages(previous => [
@@ -124,19 +152,58 @@ function useConversation() {
     ])
 
     try {
-      const latestOrderId = getLatestOrderId(messages)
+      const activePreview = getActivePreview(messages)
+      const choice = activePreview ? confirmationChoice(message) : null
+      let response
+      let clearPreview = false
 
-      const response = await generateGenieResponse(
-        message,
-        latestOrderId
-      )
+      if (choice === 'no') {
+        response = { content: 'Order not placed. Your cart remains unchanged.', executions: [] }
+        clearPreview = true
+      } else if (choice === 'yes') {
+        if (activePreview.requires_extra_confirmation === true ||
+            activePreview.cart?.requires_extra_confirmation === true) {
+          response = { content: 'This order requires an additional acknowledgement. Please review the current preview and use its confirmation controls.', executions: [] }
+        } else {
+          setProgress('Submitting your explicitly confirmed order')
+          const execution = await executeGenieTool('place_order', {
+            confirmation_id: activePreview.confirmation_id,
+            confirmed: true,
+            extra_confirmed: false,
+          })
+          const placed = execution.status === 'success' && execution.result?.order_placed === true
+          response = {
+            content: placed
+              ? 'Your explicitly confirmed order was placed.'
+              : 'Order placement could not be verified. Review the execution result and order status.',
+            executions: [execution],
+            order: placed ? execution.result : null,
+          }
+          clearPreview = placed
+        }
+      } else {
+        response = await generateGenieResponse(
+          message,
+          getConversationContext(messages),
+          next => {
+            if (version === requestVersion.current) setProgress(next)
+          }
+        )
+      }
 
       if (version !== requestVersion.current) {
         return
       }
 
       setMessages(previous => [
-        ...previous,
+        ...previous.map(item => {
+          if (clearPreview && item.preview?.confirmation_id === activePreview?.confirmation_id) {
+            const updated = { ...item }
+            delete updated.preview
+            return updated
+          }
+          return item
+        }),
 
         createMessage(
           'assistant',
@@ -147,6 +214,7 @@ function useConversation() {
             budget: response.budget,
             intent: response.intent,
             preview: response.preview,
+            order: response.order,
             tracking: response.tracking,
           }
         ),
@@ -160,6 +228,7 @@ function useConversation() {
     } finally {
       if (version === requestVersion.current) {
         pendingRequest.current = false
+        setProgress('')
         setIsLoading(false)
       }
     }
@@ -187,6 +256,7 @@ function useConversation() {
     const version = requestVersion.current
 
     pendingMutation.current = true
+    setProgress(`Running MCP tool: ${toolName}`)
     setIsLoading(true)
     setError('')
 
@@ -229,8 +299,8 @@ function useConversation() {
 
     } finally {
       pendingMutation.current = false
-
       if (version === requestVersion.current) {
+        setProgress('')
         setIsLoading(false)
       }
     }
@@ -401,6 +471,7 @@ const clearConversation = useCallback(() => {
     messages,
     isLoading,
     error,
+    progress,
     sendMessage,
     addDishToCart,
     confirmOrder,

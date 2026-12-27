@@ -1,6 +1,6 @@
 
 import { getCurrentUser } from './authService'
-import api from './api'
+import api, { API_BASE_URL } from './api'
 import { getRecommendationPreferences, rankRecommendations, recommendationExplanation } from '../utils/recommendationPreferences'
 import {
   notifyCartChanged,
@@ -26,32 +26,81 @@ const TOOL_DESCRIPTIONS = {
 }
 
 
-// Interpret natural-language messages
-
-export async function interpretMessage(message) {
+// Stream actual interpretation progress. Do not expose unvalidated model JSON.
+export async function interpretMessage(message, conversation = {}, onProgress = () => {}) {
   const cleanMessage = message.trim()
+  if (!cleanMessage) throw new Error('Please enter a message')
 
-  if (!cleanMessage) {
-    throw new Error('Please enter a message')
+  const payload = {
+    message: cleanMessage,
+    history: Array.isArray(conversation.history) ? conversation.history.slice(-6) : [],
+    latest_order_id: conversation.latestOrderId || null,
   }
 
-  const response = await api.post(
-    '/api/genie/interpret',
-    {
-      message: cleanMessage,
+  const token = sessionStorage.getItem('foodpilot_access_token')
+  const headers = {
+    Accept: 'application/x-ndjson',
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  }
+  const controller = new AbortController()
+  const timeout = setTimeout(() => controller.abort(), 75000)
+  try {
+    const response = await fetch(`${API_BASE_URL.replace(/\/$/, '')}/api/genie/interpret/stream`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    })
+
+    // Compatibility while the older backend revision is still deployed.
+    if (response.status === 404 || response.status === 405) {
+      onProgress('Interpreting your request')
+      const fallback = await api.post('/api/genie/interpret', payload)
+      if (fallback.data?.status !== 'success' || !fallback.data?.intent?.intent) {
+        throw new Error('Unable to interpret your request')
+      }
+      return fallback.data.intent
     }
-  )
+    if (response.status === 401) sessionStorage.removeItem('foodpilot_access_token')
+    if (!response.ok || !response.body) throw new Error(`Genie request failed (${response.status})`)
 
-  if (
-    response.data?.status !== 'success' ||
-    !response.data?.intent
-  ) {
-    throw new Error('Unable to interpret your request')
+    const reader = response.body.getReader()
+    const decoder = new TextDecoder()
+    let buffer = ''
+    let finalIntent = null
+
+    function consume(line) {
+      if (!line.trim()) return
+      const event = JSON.parse(line)
+      if (event.type === 'stage') onProgress('Interpreting your request')
+      if (event.type === 'progress') onProgress(`Reading the AI response · ${Number(event.chunks) || 0} chunks received`)
+      if (event.type === 'error') throw new Error(event.message || 'Genie interpretation failed')
+      if (event.type === 'intent' && event.intent?.intent) finalIntent = event.intent
+    }
+
+    try {
+      while (true) {
+        const { done, value } = await reader.read()
+        if (done) break
+        buffer += decoder.decode(value, { stream: true })
+        if (buffer.length > 100000) throw new Error('Invalid response stream')
+        const lines = buffer.split('\n')
+        buffer = lines.pop()
+        lines.forEach(consume)
+      }
+      buffer += decoder.decode()
+      if (buffer.trim()) consume(buffer)
+    } finally {
+      await reader.cancel().catch(() => {})
+      reader.releaseLock()
+    }
+    if (!finalIntent) throw new Error('No validated intent received')
+    return finalIntent
+  } finally {
+    clearTimeout(timeout)
   }
-
-  return response.data.intent
 }
-
 
 // Retrieve available MCP tools
 
@@ -226,9 +275,10 @@ export function normalizeSearchDishes(result) {
 
 // Generate live Genie responses
 
-export async function generateGenieResponse(message) {
+export async function generateGenieResponse(message, conversation = {}, onProgress = () => {}) {
   const recommendationPreferences = getRecommendationPreferences()
-  const intent = await interpretMessage(message)
+  const intent = await interpretMessage(message, conversation, onProgress)
+  onProgress('Validated request · selecting the appropriate MCP tool')
 
   const executions = []
 
@@ -261,6 +311,7 @@ export async function generateGenieResponse(message) {
       return response
     }
 
+    onProgress('Running MCP tool: preview_order')
     const execution = await executeGenieTool(
       'preview_order',
       {
@@ -308,6 +359,7 @@ export async function generateGenieResponse(message) {
       return response
     }
 
+    onProgress('Running MCP tool: track_order')
     const execution = await executeGenieTool(
       'track_order',
       {
@@ -363,6 +415,7 @@ export async function generateGenieResponse(message) {
 
   // Execute the selected MCP tool.
 
+  onProgress(`Running MCP tool: ${toolCall.name}`)
   const execution = await executeGenieTool(
     toolCall.name,
     toolCall.arguments

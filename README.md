@@ -10,6 +10,7 @@ FoodPilot AI is a personalized, safety-aware food ordering prototype built for t
 | --- | --- |
 | FoodPilot AI web app | [Open application](https://foodpilot-ai-virid.vercel.app/login) |
 | Reviewer evaluation | [Open evaluation mode](https://foodpilot-ai-virid.vercel.app/evaluation) |
+| Reviewer MCP Console | [Open after sign-in](https://foodpilot-ai-virid.vercel.app/mcp) |
 | Backend health | [Health endpoint](https://foodpilot-ai-backend.onrender.com/api/health) |
 | REST API documentation | [FastAPI Swagger UI](https://foodpilot-ai-backend.onrender.com/docs) |
 | MCP endpoint | `https://foodpilot-ai-backend.onrender.com/mcp` |
@@ -208,6 +209,12 @@ npm run build
 ```
 
 The local Vite development proxy in the repository can be used to access the deployed REST API from the browser. MCP origin restrictions still apply; verify the remote MCP integration from the authorized deployed web application.
+
+## Architecture and evaluation
+
+- [Detailed architecture](ARCHITECTURE.md)
+- [Intent evaluation instructions](evaluation/README.md)
+- Run the 32-case live interpreter evaluation using the provided Python script. Generated results are written to `evaluation/results.json` and `evaluation/results.md`.
 
 ## Security and validation
 
