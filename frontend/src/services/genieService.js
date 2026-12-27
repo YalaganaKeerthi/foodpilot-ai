@@ -1,7 +1,7 @@
 
 import { getCurrentUser } from './authService'
 import api, { API_BASE_URL } from './api'
-import { isMoreFoodRequest, moreSearchArgs, selectFoodPage } from '../utils/foodContinuation'
+import { SEARCH_TOOLS, isMoreFoodRequest, isAllFollowup, wantsAllSearch, searchArgs, pageInfo, collectAllPages, selectSearchPage } from '../utils/foodContinuation'
 import { resolveGenieLanguage, genieText, localizedModelReply } from '../utils/genieLanguage'
 import { getRecommendationPreferences, rankRecommendations, recommendationExplanation } from '../utils/recommendationPreferences'
 import {
@@ -283,21 +283,20 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   const language = resolveGenieLanguage(message)
   const tr = (key, values) => genieText(language, key, values)
   const wantsMore = isMoreFoodRequest(message)
-  const priorPage = wantsMore ? conversation.foodContinuation : null
-  if (wantsMore && (!priorPage || priorPage.exhausted)) {
+  const allFollowup = isAllFollowup(message)
+  const wantsAll = wantsAllSearch(message)
+  const priorPage = wantsMore || allFollowup ? conversation.foodContinuation : null
+  if ((wantsMore || allFollowup) && (!priorPage || (wantsMore && (priorPage.exhausted || priorPage.unavailable)))) {
     return {
-      content: tr(priorPage ? 'moreNoNew' : 'moreStart'),
-      language,
-      dishes: [],
-      executions: [],
+      content: tr(!priorPage ? 'searchStart' : priorPage.unavailable ? 'searchUnavailable' : 'searchEnd'),
+      language, dishes: [], executions: [],
       foodContinuation: priorPage || null,
-      intent: 'search_food',
+      intent: priorPage?.kind || 'search_food',
     }
   }
-  // A generic "more" is a read-only continuation of the validated search,
-  // not a fresh model guess about the user's filters.
+  // Generic more/all follow-ups are limited to the latest read-only search.
   const intent = priorPage
-    ? { ...priorPage.args, intent: 'search_food' }
+    ? { ...priorPage.args, intent: priorPage.kind }
     : await interpretMessage(message, { ...conversation, responseLanguage: language }, onProgress)
   onProgress('Validated request · selecting the appropriate MCP tool')
 
@@ -438,10 +437,14 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
   // Execute the selected MCP tool.
 
   onProgress(`Running MCP tool: ${toolCall.name}`)
-  if (priorPage && toolCall.name !== 'search_food') {
-    return { ...response, content: tr('moreStart'), foodContinuation: null }
+  if (priorPage && toolCall.name !== priorPage.kind) {
+    return { ...response, content: tr('searchStart'), foodContinuation: null }
   }
-  const executionArgs = priorPage ? moreSearchArgs(priorPage) : toolCall.arguments
+  const isSearch = SEARCH_TOOLS.has(toolCall.name)
+  const allMode = isSearch && wantsAll
+  const executionArgs = isSearch
+    ? searchArgs(toolCall.arguments, priorPage, allMode)
+    : toolCall.arguments
   const execution = await executeGenieTool(
     toolCall.name,
     executionArgs
@@ -456,7 +459,16 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
     return response
   }
 
-  const result = execution.result
+  let result = execution.result
+  let collected = null
+  if (allMode) {
+    collected = await collectAllPages(toolCall.name, result, executionArgs, executeGenieTool, onProgress)
+    executions.push(...collected.executions)
+    result = collected.result
+  }
+  const searchInfo = isSearch
+    ? (collected ? collected.info : pageInfo(toolCall.name, result, executionArgs))
+    : null
 
 
   // Process actual tool results.
@@ -467,13 +479,14 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
       const dishes = normalizeSearchDishes(result)
         .filter(dish => dish.safety.allowed)
 
-      const page = selectFoodPage(
+      const page = selectSearchPage(
+        'search_food',
         rankRecommendations(dishes, recommendationPreferences.recommendationMode),
-        executionArgs,
-        priorPage
+        executionArgs, priorPage, searchInfo, allMode, collected?.incomplete
       )
-      response.dishes = page.dishes
+      response.dishes = page.items
       response.foodContinuation = page.continuation
+      response.searchSummary = page.summary
 
       response.budget =
         intent.max_price ?? result.budget
@@ -482,10 +495,20 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
         ? tr('results', { count: response.dishes.length })
         : tr('noDishes')
 
-      if (priorPage) {
+      if (priorPage && !allMode) {
         response.content = response.dishes.length
           ? tr('moreResults', { count: response.dishes.length })
-          : tr('moreNoNew')
+          : tr(page.continuation.exhausted ? 'searchEnd' : 'moreNoNew')
+      }
+      if (allMode) {
+        response.content = tr(page.summary.complete ? 'allComplete' : 'allPartial', { count: page.items.length })
+          + '\n\n' + response.content
+      } else if (page.summary.catalogChanged || (searchInfo && page.summary.seenCount > page.summary.total)) {
+        response.content += '\n\n' + tr('allPartial', { count: page.items.length })
+      } else if (searchInfo && page.summary.hasMore) {
+        response.content += '\n\n' + tr('searchCount', { seen: page.summary.seenCount, total: page.summary.total })
+      } else if (!searchInfo) {
+        response.content += '\n\n' + tr('searchUnavailable')
       }
 
       if (response.dishes.length && recommendationPreferences.showRecommendationReasons) {
@@ -497,14 +520,24 @@ export async function generateGenieResponse(message, conversation = {}, onProgre
 
 
     case 'search_restaurants': {
-      const restaurants = result.restaurants || []
-
-      response.content = restaurants.length
-        ? restaurants.map(restaurant =>
-            `${restaurant.name} — ${restaurant.cuisine}, ${tr('rating')}: ${restaurant.rating}/5`
-          ).join('\n\n')
-        : tr('noRestaurants')
-
+      const page = selectSearchPage(
+        'search_restaurants', result.restaurants || [],
+        executionArgs, priorPage, searchInfo, allMode, collected?.incomplete
+      )
+      response.restaurants = page.items
+      response.foodContinuation = page.continuation
+      response.searchSummary = page.summary
+      response.content = tr('restaurantMatches', { count: page.items.length })
+      if (allMode) {
+        response.content = tr(page.summary.complete ? 'allComplete' : 'allPartial', { count: page.items.length })
+          + '\n\n' + response.content
+      } else if (page.summary.catalogChanged || (searchInfo && page.summary.seenCount > page.summary.total)) {
+        response.content += '\n\n' + tr('allPartial', { count: page.items.length })
+      } else if (searchInfo && page.summary.hasMore) {
+        response.content += '\n\n' + tr('searchCount', { seen: page.summary.seenCount, total: page.summary.total })
+      } else if (!searchInfo) {
+        response.content += '\n\n' + tr('searchUnavailable')
+      }
       break
     }
 

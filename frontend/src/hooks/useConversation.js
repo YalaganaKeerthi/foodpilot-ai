@@ -219,6 +219,8 @@ function useConversation() {
           {
             language: response.language || language,
             foodContinuation: response.foodContinuation,
+            searchSummary: response.searchSummary,
+            restaurants: response.restaurants,
             dishes: response.dishes,
             executions: response.executions,
             budget: response.budget,

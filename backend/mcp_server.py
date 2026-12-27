@@ -110,7 +110,8 @@ def search_restaurants(
     ctx: Context,
     cuisine: str | None = None,
     min_rating: Annotated[float, Field(ge=0, le=5)] = 0,
-    limit: Annotated[int, Field(ge=1, le=100)] = 20
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    offset: Annotated[int, Field(ge=0)] = 0
 ) -> dict:
     """
     Find open restaurants in the authenticated user's city.
@@ -119,6 +120,7 @@ def search_restaurants(
         cuisine: Optional cuisine preference.
         min_rating: Minimum restaurant rating from 0 to 5.
         limit: Maximum number of restaurants to return.
+        offset: Zero-based index of the first matching result.
 
     Restaurant availability does not guarantee that every
     dish matches the user's dietary or allergy restrictions.
@@ -134,12 +136,12 @@ def search_restaurants(
             user=user
         )
 
-        results = restaurants[:limit]
+        from commerce import build_search_page
+        results = build_search_page(restaurants, limit, offset, key="restaurants")
 
         return jsonable_encoder({
             "city": user["city"],
-            "count": len(results),
-            "restaurants": results
+            **results,
         })
 
     except HTTPException as error:
@@ -211,7 +213,8 @@ def search_food(
     max_eta: Annotated[int, Field(gt=0)] | None = None,
     min_rating: Annotated[float, Field(ge=0, le=5)] = 0,
     min_spice: Annotated[int, Field(ge=0, le=5)] = 0,
-    limit: Annotated[int, Field(ge=1, le=100)] = 20
+    limit: Annotated[int, Field(ge=1, le=100)] = 20,
+    offset: Annotated[int, Field(ge=0)] = 0
 ) -> dict:
     """
     Discover personalized food recommendations.
@@ -229,6 +232,7 @@ def search_food(
         min_rating: Minimum dish rating from 0 to 5.
         min_spice: Minimum spice level from 0 to 5.
         limit: Maximum number of matching dishes.
+        offset: Zero-based index of the first matching result.
 
     Results include estimated delivery time and match reasons.
     """
@@ -244,14 +248,15 @@ def search_food(
             max_eta=max_eta,
             min_rating=min_rating,
             min_spice=min_spice,
-            limit=limit
+            limit=limit,
+            offset=offset,
+            include_total=True
         )
 
         return jsonable_encoder({
             "city": user["city"],
             "budget": float(user["budget"]),
-            "count": len(results),
-            "results": results
+            **results,
         })
 
     except HTTPException as error:

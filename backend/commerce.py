@@ -13,6 +13,25 @@ router = APIRouter(
 )
 
 
+def build_search_page(items, limit, offset=0, key="results"):
+    """Paginate already-filtered results; keep the real matching total."""
+    if not 1 <= limit <= 100 or offset < 0:
+        raise ValueError("Invalid search pagination")
+    total = len(items)
+    page = items[offset:offset + limit]
+    next_offset = offset + len(page)
+    has_more = next_offset < total
+    return {
+        "count": len(page),
+        "total_count": total,
+        "offset": offset,
+        "limit": limit,
+        "has_more": has_more,
+        "next_offset": next_offset if has_more else None,
+        key: page,
+    }
+
+
 # Personalized food search
 
 def search_food(
@@ -23,7 +42,9 @@ def search_food(
     min_rating=0,
     min_spice=0,
     limit=20,
-    dish_name=None
+    dish_name=None,
+    offset=0,
+    include_total=False
 ):
 
     budget = float(user["budget"])
@@ -117,11 +138,15 @@ def search_food(
         key=lambda d: (
             -d["rating"],
             d["eta_minutes"],
-            d["price"]
+            d["price"],
+            str(d["id"])
         )
     )
 
-    return results[:limit]
+    if include_total:
+        return build_search_page(results, limit, offset)
+
+    return results[offset:offset + limit]
 
 
 # Retrieve available restaurants
@@ -144,7 +169,7 @@ def get_restaurants(
                 WHERE LOWER(city) = LOWER(:city)
                     AND is_open = TRUE
                     AND rating >= :rating
-                ORDER BY rating DESC
+                ORDER BY rating DESC, id ASC
             """),
             {
                 "city": user["city"],
@@ -216,7 +241,8 @@ def search(
     min_rating: float = Query(0, ge=0, le=5),
     min_spice: int = Query(0, ge=0, le=5),
     limit: int = Query(20, ge=1, le=100),
-    user=Depends(get_current_user)
+    user=Depends(get_current_user),
+    offset: int = Query(0, ge=0)
 ):
 
     try:
@@ -228,13 +254,12 @@ def search(
             min_rating=min_rating,
             min_spice=min_spice,
             limit=limit,
-            dish_name=dish_name
+            dish_name=dish_name,
+            offset=offset,
+            include_total=True
         )
 
     except ValueError as error:
         raise HTTPException(422, str(error))
 
-    return {
-        "count": len(results),
-        "results": results
-    }
+    return results

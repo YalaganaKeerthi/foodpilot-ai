@@ -21,7 +21,7 @@ import ChatMessage from '../components/genie/ChatMessage'
 import ChatInput from '../components/genie/ChatInput'
 import TypingIndicator from '../components/genie/TypingIndicator'
 
-import FoodRecommendationList from '../components/food/FoodRecommendationList'
+import PagedSearchResults from '../components/food/PagedSearchResults'
 import ToolExecutionList from '../components/mcp/ToolExecutionList'
 import OrderPreviewCard from '../components/orders/OrderPreviewCard'
 import OrderTrackingCard from '../components/orders/OrderTrackingCard'
@@ -201,14 +201,8 @@ function ChatWorkspace({ initialPrompt }) {
 
                     {/* Live Food Recommendations */}
 
-                    {message.dishes?.length > 0 && (
-
-                      <FoodRecommendationList
-                        dishes={message.dishes}
-                        budget={message.budget ?? null}
-                        onAddToCart={addDishToCart}
-                      />
-
+                    {(message.dishes?.length > 0 || message.restaurants?.length > 0) && (
+                      <PagedSearchResults message={message} onAddToCart={addDishToCart} />
                     )}
                     {/* Order Preview and Explicit Confirmation */}
 
